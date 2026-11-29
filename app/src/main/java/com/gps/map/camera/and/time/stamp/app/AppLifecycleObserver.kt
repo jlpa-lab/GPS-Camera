@@ -8,6 +8,7 @@ import com.ads.module.billing.AppPurchase
 import com.gps.map.camera.and.time.stamp.ui.language.LanguageActivity
 import com.gps.map.camera.and.time.stamp.ui.uninstall.ReasonActivity
 import com.gps.map.camera.and.time.stamp.ui.welcome.WelcomeActivity
+import com.gps.map.camera.and.time.stamp.ui.permissions.AppPermissionsActivity
 import com.gps.map.camera.and.time.stamp.ads.AdRemoteConfig
 import com.gps.map.camera.and.time.stamp.ads.inter_welcome_back
 import com.gps.map.camera.and.time.stamp.ui.onboarding.OnBoardingActivity
@@ -25,6 +26,7 @@ class AppLifecycleObserver : DefaultLifecycleObserver {
         LanguageActivity::class.java,
         OnBoardingActivity::class.java,
         WelcomeActivity::class.java,
+        AppPermissionsActivity::class.java,
         ReasonActivity::class.java,
        // PhoneLocatorActivity::class.java,
     )

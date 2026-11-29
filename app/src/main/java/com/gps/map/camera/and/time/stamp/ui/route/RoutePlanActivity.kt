@@ -93,6 +93,7 @@ class RoutePlanActivity : AppCompatActivity(), OnMapReadyCallback {
     private var fromLocation: LatLng? = null
     private var locationBias: LatLng? = null
     private var fromPlace: EarthPlace? = null
+    private var fromManuallyCleared = false
     private var currentLocationLabel = ""
     private var currentSearchArea = ""
     private var destination: EarthPlace? = null
@@ -180,6 +181,7 @@ class RoutePlanActivity : AppCompatActivity(), OnMapReadyCallback {
         fromValue.addTextChangedListener(fieldWatcher { text ->
             fromQuery = text
             if (!updatingFields && text.isNotBlank()) {
+                fromManuallyCleared = false
                 fromPlace = null
                 fromLocation = null
                 routeDetails = null
@@ -196,7 +198,6 @@ class RoutePlanActivity : AppCompatActivity(), OnMapReadyCallback {
                 fromValue.selectAll()
             }
         }
-        fromValue.setOnClickListener { showPlaceSearch(isOrigin = true) }
         fromValue.setOnEditorActionListener { _, actionId, _ ->
             if (actionId == EditorInfo.IME_ACTION_NEXT) {
                 showPlaceSearch(isOrigin = true)
@@ -206,6 +207,7 @@ class RoutePlanActivity : AppCompatActivity(), OnMapReadyCallback {
         findViewById<View>(R.id.route_plan_from_row).setOnClickListener {
             showPlaceSearch(isOrigin = true)
         }
+        fromValue.setOnLongClickListener { clearRouteField(isOrigin = true) }
         toValue.addTextChangedListener(fieldWatcher { text ->
             destinationQuery = text
             if (!updatingFields && text != getString(R.string.route_plan_select_destination)) {
@@ -224,13 +226,13 @@ class RoutePlanActivity : AppCompatActivity(), OnMapReadyCallback {
         toValue.setOnFocusChangeListener { _, hasFocus ->
             if (hasFocus && !updatingFields) activeSearchIsOrigin = false
         }
-        toValue.setOnClickListener { showPlaceSearch(isOrigin = false) }
         toValue.setOnEditorActionListener { _, actionId, _ ->
             if (actionId == EditorInfo.IME_ACTION_DONE) {
                 showPlaceSearch(isOrigin = false)
                 true
             } else false
         }
+        toValue.setOnLongClickListener { clearRouteField(isOrigin = false) }
     }
 
     private fun bindActions() {
@@ -254,6 +256,34 @@ class RoutePlanActivity : AppCompatActivity(), OnMapReadyCallback {
         } else {
             finish()
         }
+    }
+
+    private fun clearRouteField(isOrigin: Boolean): Boolean {
+        searchJob?.cancel()
+        searchAdapter.submitList(emptyList())
+        searchPanel.visibility = View.GONE
+        routeDetails = null
+        updatingFields = true
+        if (isOrigin) {
+            fromManuallyCleared = true
+            fromQuery = ""
+            fromPlace = null
+            fromLocation = null
+            fromValue.text?.clear()
+        } else {
+            destinationQuery = ""
+            destination = null
+            toValue.text?.clear()
+        }
+        updatingFields = false
+        screenState = ScreenState.INPUT
+        updateScreen()
+        val field = if (isOrigin) fromValue else toValue
+        field.requestFocus()
+        field.setSelection(field.text?.length ?: 0)
+        (getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager)
+            ?.showSoftInput(field, InputMethodManager.SHOW_IMPLICIT)
+        return true
     }
 
     private fun loadRoutePlanBanner() {
@@ -299,6 +329,7 @@ class RoutePlanActivity : AppCompatActivity(), OnMapReadyCallback {
                 fromLocation = LatLng(location.latitude, location.longitude)
                 locationBias = fromLocation
                 fromPlace = null
+                fromManuallyCleared = false
                 currentLocationLabel = ""
                 showLocationProblem(null)
                 updateScreen()
@@ -320,14 +351,30 @@ class RoutePlanActivity : AppCompatActivity(), OnMapReadyCallback {
                         .getFromLocation(location.latitude, location.longitude, 1)
                         ?.firstOrNull()
                         ?.let { address ->
-                            val area = listOfNotNull(
-                                address.locality ?: address.subAdminArea,
-                                address.adminArea,
-                                address.countryName
-                            ).distinct().joinToString(", ").takeIf(String::isNotBlank)
-                            val label = address.getAddressLine(0)?.takeIf(String::isNotBlank)
-                                ?: area
-                            label?.let { it to (area ?: it) }
+                            val city = listOfNotNull(
+                                address.locality,
+                                address.subAdminArea,
+                                address.adminArea
+                            ).firstOrNull { it.isNotBlank() }
+                            val nearby = listOfNotNull(
+                                address.subLocality,
+                                address.featureName,
+                                address.thoroughfare,
+                                address.premises,
+                                address.getAddressLine(0)
+                                    ?.substringBefore(",")
+                            ).firstOrNull {
+                                it.isNotBlank() &&
+                                    it.any(Char::isLetter) &&
+                                    !it.equals(city, ignoreCase = true)
+                            }
+                            val shortLabel = listOfNotNull(nearby, city)
+                                .distinct()
+                                .take(2)
+                                .joinToString(", ")
+                                .takeIf(String::isNotBlank)
+                            val area = city ?: nearby
+                            shortLabel?.let { it to (area ?: it) }
                         }
                 }
             } catch (_: Exception) {
@@ -654,7 +701,7 @@ class RoutePlanActivity : AppCompatActivity(), OnMapReadyCallback {
         updatingFields = true
         if (fromQuery.isBlank()) {
             fromValue.setText(
-                currentLocationLabel.ifBlank {
+                if (fromManuallyCleared) "" else currentLocationLabel.ifBlank {
                     getString(R.string.route_plan_your_location)
                 }
             )

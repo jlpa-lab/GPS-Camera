@@ -86,6 +86,7 @@ class AppPermissionsActivity : BaseActivity<ActivityAppPermissionsBinding>() {
     private var syncingPermissionSwitches = false
     private var requestedPermissionKind: PermissionKind? = null
     private var permissionDialog: Dialog? = null
+    private var openedApplicationSettings = false
 
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -154,6 +155,12 @@ class AppPermissionsActivity : BaseActivity<ActivityAppPermissionsBinding>() {
     override fun onResume() {
         super.onResume()
         if (::mBinding.isInitialized) refreshPermissionRows()
+        if (openedApplicationSettings) {
+            openedApplicationSettings = false
+            // Clear the one-shot token if Android kept the app process alive
+            // while the user returned with a gesture or system back.
+            ResumeAdsEntryRule.consumeResumeSuppression()
+        }
     }
 
     override fun onDestroy() {
@@ -317,6 +324,7 @@ class AppPermissionsActivity : BaseActivity<ActivityAppPermissionsBinding>() {
     private fun openApplicationSettings() {
         // Returning from Android's app-settings page must reveal this
         // permission screen directly, without the app-level Welcome Back flow.
+        openedApplicationSettings = true
         ResumeAdsEntryRule.suppressNextResume()
         startActivity(
             Intent(
