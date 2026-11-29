@@ -10,7 +10,6 @@ import android.location.Geocoder
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
-import android.view.LayoutInflater
 import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.content.Context
@@ -20,7 +19,7 @@ import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AlertDialog
+import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -43,6 +42,7 @@ import com.gps.map.camera.and.time.stamp.ads.AdsManager
 import com.gps.map.camera.and.time.stamp.ads.banner_all
 import com.gps.map.camera.and.time.stamp.ui.earthview.EarthPlace
 import com.gps.map.camera.and.time.stamp.ui.earthview.EarthPlaceSearch
+import com.gps.map.camera.and.time.stamp.ui.earthview.PlaceSearchBias
 import com.gps.map.camera.and.time.stamp.ui.settings.MeasurementFormatter
 import com.gps.map.camera.and.time.stamp.ui.location.LocationPlaceAdapter
 import com.gps.map.camera.and.time.stamp.utils.location.GpsLocationProvider
@@ -51,6 +51,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Locale
 
@@ -72,6 +73,11 @@ class RoutePlanActivity : AppCompatActivity(), OnMapReadyCallback {
     private lateinit var estimatedTrip: TextView
     private lateinit var loadingOverlay: View
     private lateinit var loadingProgress: ProgressBar
+    private lateinit var searchPanel: View
+    private lateinit var searchTitle: TextView
+    private lateinit var searchMessage: TextView
+    private lateinit var searchProgress: ProgressBar
+    private lateinit var searchResults: RecyclerView
     private lateinit var viewDirectionsButton: TextView
     private lateinit var editRouteButton: TextView
     private lateinit var noRouteEditButton: TextView
@@ -85,8 +91,10 @@ class RoutePlanActivity : AppCompatActivity(), OnMapReadyCallback {
     private var screenState = ScreenState.INPUT
     private var selectedMode = RouteTravelMode.DRIVE
     private var fromLocation: LatLng? = null
+    private var locationBias: LatLng? = null
     private var fromPlace: EarthPlace? = null
     private var currentLocationLabel = ""
+    private var currentSearchArea = ""
     private var destination: EarthPlace? = null
     private var fromQuery = ""
     private var destinationQuery = ""
@@ -94,12 +102,14 @@ class RoutePlanActivity : AppCompatActivity(), OnMapReadyCallback {
     private var routeDetails: RouteDetails? = null
     private var routeJob: Job? = null
     private var searchJob: Job? = null
+    private var activeSearchIsOrigin = false
     private var isLoading = false
     private var startMarker: Marker? = null
     private var destinationMarker: Marker? = null
     private var routeOutline: Polyline? = null
     private var routeLine: Polyline? = null
     private var startIcon: BitmapDescriptor? = null
+    private val searchAdapter by lazy { LocationPlaceAdapter(::onPlaceSelected) }
 
     private val locationPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -113,6 +123,11 @@ class RoutePlanActivity : AppCompatActivity(), OnMapReadyCallback {
         setContentView(R.layout.activity_route_plan)
         bindViews()
         bindActions()
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                handleRoutePlanBack()
+            }
+        })
         loadRoutePlanBanner()
         restoreState(savedInstanceState)
 
@@ -138,18 +153,18 @@ class RoutePlanActivity : AppCompatActivity(), OnMapReadyCallback {
         previewContent = findViewById(R.id.route_plan_preview_content)
         noRouteContent = findViewById(R.id.route_plan_no_route_content)
         fromValue = findViewById(R.id.route_plan_from_value)
-        fromValue.apply {
-            isFocusable = false
-            isFocusableInTouchMode = false
-            isCursorVisible = false
-            isLongClickable = false
-            isClickable = false
-        }
         toValue = findViewById(R.id.route_plan_to_value)
         locationStatus = findViewById(R.id.route_plan_location_status)
         locationSettings = findViewById(R.id.route_plan_location_settings)
         findRouteButton = findViewById(R.id.route_plan_find)
         searchDestinationButton = findViewById(R.id.route_plan_search_destination)
+        searchPanel = findViewById(R.id.route_plan_search_panel)
+        searchTitle = findViewById(R.id.route_plan_search_title)
+        searchMessage = findViewById(R.id.route_plan_search_message)
+        searchProgress = findViewById(R.id.route_plan_search_progress)
+        searchResults = findViewById(R.id.route_plan_search_results)
+        searchResults.layoutManager = LinearLayoutManager(this)
+        searchResults.adapter = searchAdapter
         estimatedTrip = findViewById(R.id.route_plan_estimated_trip)
         loadingOverlay = findViewById(R.id.route_plan_loading)
         loadingProgress = findViewById(R.id.route_plan_loading_progress)
@@ -162,6 +177,35 @@ class RoutePlanActivity : AppCompatActivity(), OnMapReadyCallback {
             RouteTravelMode.WALK to findViewById(R.id.route_plan_mode_walk),
             RouteTravelMode.CYCLE to findViewById(R.id.route_plan_mode_cycle)
         )
+        fromValue.addTextChangedListener(fieldWatcher { text ->
+            fromQuery = text
+            if (!updatingFields && text.isNotBlank()) {
+                fromPlace = null
+                fromLocation = null
+                routeDetails = null
+            }
+            if (!updatingFields) {
+                findRouteButton.isEnabled =
+                    (fromLocation != null || fromQuery.isNotBlank()) &&
+                        (destination != null || destinationQuery.isNotBlank()) && !isLoading
+                if (fromValue.hasFocus()) schedulePlaceSearch(isOrigin = true, text)
+            }
+        })
+        fromValue.setOnFocusChangeListener { _, hasFocus ->
+            if (hasFocus && !updatingFields && fromQuery.isBlank()) {
+                fromValue.selectAll()
+            }
+        }
+        fromValue.setOnClickListener { showPlaceSearch(isOrigin = true) }
+        fromValue.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_NEXT) {
+                showPlaceSearch(isOrigin = true)
+                true
+            } else false
+        }
+        findViewById<View>(R.id.route_plan_from_row).setOnClickListener {
+            showPlaceSearch(isOrigin = true)
+        }
         toValue.addTextChangedListener(fieldWatcher { text ->
             destinationQuery = text
             if (!updatingFields && text != getString(R.string.route_plan_select_destination)) {
@@ -171,28 +215,26 @@ class RoutePlanActivity : AppCompatActivity(), OnMapReadyCallback {
             if (!updatingFields) {
                 findRouteButton.isEnabled = fromLocation != null &&
                     (destination != null || text.isNotBlank()) && !isLoading
+                if (toValue.hasFocus()) schedulePlaceSearch(isOrigin = false, text)
             }
         })
         findViewById<View>(R.id.route_plan_to_row).setOnClickListener {
-            toValue.requestFocus()
-            toValue.setSelection(toValue.text.length)
-            (getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager)
-                ?.showSoftInput(toValue, InputMethodManager.SHOW_IMPLICIT)
+            showPlaceSearch(isOrigin = false)
         }
-        toValue.setOnClickListener {
-            toValue.requestFocus()
-            toValue.setSelection(toValue.text.length)
+        toValue.setOnFocusChangeListener { _, hasFocus ->
+            if (hasFocus && !updatingFields) activeSearchIsOrigin = false
         }
+        toValue.setOnClickListener { showPlaceSearch(isOrigin = false) }
         toValue.setOnEditorActionListener { _, actionId, _ ->
             if (actionId == EditorInfo.IME_ACTION_DONE) {
-                findRoute()
+                showPlaceSearch(isOrigin = false)
                 true
             } else false
         }
     }
 
     private fun bindActions() {
-        findViewById<View>(R.id.route_plan_back).setOnClickListener { finish() }
+        findViewById<View>(R.id.route_plan_back).setOnClickListener { handleRoutePlanBack() }
         findRouteButton.setOnClickListener { findRoute() }
         searchDestinationButton.setOnClickListener { showPlaceSearch(isOrigin = false) }
         locationSettings.setOnClickListener { openLocationSettings() }
@@ -205,6 +247,15 @@ class RoutePlanActivity : AppCompatActivity(), OnMapReadyCallback {
         previewModeButton(RouteTravelMode.WALK).setOnClickListener { selectMode(RouteTravelMode.WALK) }
         previewModeButton(RouteTravelMode.CYCLE).setOnClickListener { selectMode(RouteTravelMode.CYCLE) }
     }
+
+    private fun handleRoutePlanBack() {
+        if (screenState != ScreenState.INPUT || isLoading) {
+            showInputState()
+        } else {
+            finish()
+        }
+    }
+
     private fun loadRoutePlanBanner() {
         val bannerConfig = AdRemoteConfig.banner_all
         AdsManager.loadBanner(
@@ -246,6 +297,7 @@ class RoutePlanActivity : AppCompatActivity(), OnMapReadyCallback {
         locationProvider.findCurrentLocation(
             onSuccess = { location ->
                 fromLocation = LatLng(location.latitude, location.longitude)
+                locationBias = fromLocation
                 fromPlace = null
                 currentLocationLabel = ""
                 showLocationProblem(null)
@@ -261,30 +313,35 @@ class RoutePlanActivity : AppCompatActivity(), OnMapReadyCallback {
 
     private fun resolveCurrentLocationLabel(location: LatLng) {
         lifecycleScope.launch(Dispatchers.IO) {
-            val label = try {
+            val resolved = try {
                 if (!Geocoder.isPresent()) null else {
                     @Suppress("DEPRECATION")
                     Geocoder(this@RoutePlanActivity, Locale.getDefault())
                         .getFromLocation(location.latitude, location.longitude, 1)
                         ?.firstOrNull()
                         ?.let { address ->
-                            address.getAddressLine(0)?.takeIf(String::isNotBlank)
-                                ?: listOfNotNull(address.locality, address.adminArea, address.countryName)
-                                    .distinct()
-                                    .joinToString(", ")
-                                    .takeIf(String::isNotBlank)
+                            val area = listOfNotNull(
+                                address.locality ?: address.subAdminArea,
+                                address.adminArea,
+                                address.countryName
+                            ).distinct().joinToString(", ").takeIf(String::isNotBlank)
+                            val label = address.getAddressLine(0)?.takeIf(String::isNotBlank)
+                                ?: area
+                            label?.let { it to (area ?: it) }
                         }
                 }
             } catch (_: Exception) {
                 null
             } ?: String.format(Locale.getDefault(), "%.5f, %.5f", location.latitude, location.longitude)
+                .let { it to "" }
 
             withContext(Dispatchers.Main) {
                 val current = fromLocation
                 if (fromPlace == null && current != null &&
                     current.latitude == location.latitude && current.longitude == location.longitude
                 ) {
-                    currentLocationLabel = label
+                    currentLocationLabel = resolved.first
+                    currentSearchArea = resolved.second
                     updateScreen()
                 }
             }
@@ -338,88 +395,136 @@ class RoutePlanActivity : AppCompatActivity(), OnMapReadyCallback {
 
     private fun showPlaceSearch(isOrigin: Boolean) {
         if (isLoading) return
-        val dialogView = LayoutInflater.from(this)
-            .inflate(R.layout.dialog_route_destination_search, null, false)
-        val input = dialogView.findViewById<EditText>(R.id.route_destination_search_input)
-        val searchButton = dialogView.findViewById<TextView>(R.id.route_destination_search_button)
-        val progress = dialogView.findViewById<ProgressBar>(R.id.route_destination_search_progress)
-        val message = dialogView.findViewById<TextView>(R.id.route_destination_search_message)
-        val results = dialogView.findViewById<RecyclerView>(R.id.route_destination_search_results)
-        dialogView.findViewById<TextView>(R.id.route_place_search_title).setText(
-            if (isOrigin) R.string.route_plan_search_origin else R.string.route_plan_search_destination
+        activeSearchIsOrigin = isOrigin
+        val field = if (isOrigin) fromValue else toValue
+        field.requestFocus()
+        field.setSelection(field.text.length)
+        searchPanel.visibility = View.VISIBLE
+        searchTitle.setText(
+            if (isOrigin) R.string.route_plan_search_origin
+            else R.string.route_plan_search_destination
         )
-        lateinit var dialog: AlertDialog
+        val query = if (isOrigin) fromQuery else destinationQuery
+        if (query.isBlank()) {
+            showSearchMessage(
+                if (isOrigin) R.string.route_plan_search_type_origin
+                else R.string.route_plan_search_type_destination
+            )
+        } else {
+            schedulePlaceSearch(isOrigin, query)
+        }
+        (getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager)
+            ?.showSoftInput(field, InputMethodManager.SHOW_IMPLICIT)
+    }
 
-        val adapter = LocationPlaceAdapter { place ->
-            if (isOrigin) {
-                fromPlace = place
-                fromLocation = LatLng(place.latitude, place.longitude)
-                fromQuery = place.name
+    private fun schedulePlaceSearch(isOrigin: Boolean, rawQuery: String) {
+        activeSearchIsOrigin = isOrigin
+        searchPanel.visibility = View.VISIBLE
+        searchTitle.setText(
+            if (isOrigin) R.string.route_plan_search_origin
+            else R.string.route_plan_search_destination
+        )
+        searchJob?.cancel()
+        searchAdapter.submitList(emptyList())
+        val query = rawQuery.trim()
+        if (query.length < 2) {
+            searchProgress.visibility = View.GONE
+            showSearchMessage(
+                if (isOrigin) R.string.route_plan_search_type_origin
+                else R.string.route_plan_search_type_destination
+            )
+            return
+        }
+        searchProgress.visibility = View.VISIBLE
+        searchMessage.visibility = View.GONE
+        searchJob = lifecycleScope.launch {
+            delay(300L)
+            val places = withContext(Dispatchers.IO) {
+                runCatching { searchPlaces(query) }.getOrDefault(emptyList())
+            }
+            if (!isActive || activeSearchIsOrigin != isOrigin) return@launch
+            searchProgress.visibility = View.GONE
+            searchAdapter.submitList(places)
+            if (places.isEmpty()) {
+                showSearchMessage(R.string.route_plan_search_no_results)
             } else {
-                destination = place
-                destinationQuery = place.name
+                searchMessage.visibility = View.GONE
+                searchResults.scrollToPosition(0)
             }
-            updatingFields = true
-            if (isOrigin) fromValue.setText(place.name) else toValue.setText(place.name)
-            updatingFields = false
-            routeDetails = null
-            screenState = ScreenState.INPUT
-            updateScreen()
-            searchJob?.cancel()
-            (getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager)
-                ?.hideSoftInputFromWindow(input.windowToken, 0)
-            dialog.dismiss()
         }
-        results.layoutManager = LinearLayoutManager(this)
-        results.adapter = adapter
+    }
 
-        dialog = AlertDialog.Builder(this)
-            .setView(dialogView)
-            .create()
+    private fun showSearchMessage(messageRes: Int) {
+        searchMessage.setText(messageRes)
+        searchMessage.visibility = View.VISIBLE
+    }
 
-        fun search() {
-            val query = input.text.toString().trim()
-            if (query.isBlank()) {
-                message.setText(R.string.route_plan_search_enter_destination)
-                message.visibility = View.VISIBLE
-                return
-            }
-            searchJob?.cancel()
-            searchButton.isEnabled = false
-            progress.visibility = View.VISIBLE
-            message.visibility = View.GONE
-            searchJob = lifecycleScope.launch {
-                val places = withContext(Dispatchers.IO) {
-                    runCatching { EarthPlaceSearch.search(query) }.getOrDefault(emptyList())
+    private fun onPlaceSelected(place: EarthPlace) {
+        searchJob?.cancel()
+        if (activeSearchIsOrigin) {
+            fromPlace = place
+            fromLocation = LatLng(place.latitude, place.longitude)
+            fromQuery = place.name
+        } else {
+            destination = place
+            destinationQuery = place.name
+        }
+        updatingFields = true
+        if (activeSearchIsOrigin) fromValue.setText(place.name) else toValue.setText(place.name)
+        updatingFields = false
+        routeDetails = null
+        screenState = ScreenState.INPUT
+        searchAdapter.submitList(emptyList())
+        searchPanel.visibility = View.GONE
+        updateScreen()
+        (getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager)
+            ?.hideSoftInputFromWindow(currentFocus?.windowToken, 0)
+        currentFocus?.clearFocus()
+    }
+
+    private fun searchBias(): PlaceSearchBias? {
+        val location = fromLocation ?: locationBias ?: return null
+        return PlaceSearchBias(location.latitude, location.longitude)
+    }
+
+    private fun searchPlaces(query: String): List<EarthPlace> {
+        val bias = searchBias()
+        val places = EarthPlaceSearch.search(query, bias)
+        val nearestDistance = places.firstOrNull()?.let { bias?.let { location -> distanceKm(it, location) } }
+        if (bias != null && currentSearchArea.isNotBlank() &&
+            (nearestDistance == null || nearestDistance > LOCAL_SEARCH_RADIUS_KM)
+        ) {
+            val localPlaces = runCatching {
+                EarthPlaceSearch.search("$query, $currentSearchArea", bias)
+            }.getOrDefault(emptyList())
+            if (localPlaces.isNotEmpty()) {
+                return (localPlaces + places).distinctBy { place ->
+                    place.placeId ?: "${place.name}|${place.latitude}|${place.longitude}"
                 }
-                if (!isActive || !dialog.isShowing) return@launch
-                progress.visibility = View.GONE
-                searchButton.isEnabled = true
-                adapter.submitList(places)
-                if (places.isEmpty()) {
-                    message.setText(R.string.route_plan_search_no_results)
-                    message.visibility = View.VISIBLE
-                }
             }
         }
+        return places
+    }
 
-        searchButton.setOnClickListener { search() }
-        input.setOnEditorActionListener { _, actionId, _ ->
-            if (actionId == EditorInfo.IME_ACTION_SEARCH) {
-                search()
-                true
-            } else false
-        }
-        dialog.setOnDismissListener { searchJob?.cancel() }
-        dialog.show()
-        input.requestFocus()
-        dialog.window?.setSoftInputMode(
-            android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE
-        )
+    private fun distanceKm(place: EarthPlace, bias: PlaceSearchBias): Double {
+        val earthRadiusKm = 6371.0
+        val lat1 = Math.toRadians(bias.latitude)
+        val lat2 = Math.toRadians(place.latitude)
+        val deltaLat = Math.toRadians(place.latitude - bias.latitude)
+        val deltaLon = Math.toRadians(place.longitude - bias.longitude)
+        val a = kotlin.math.sin(deltaLat / 2) * kotlin.math.sin(deltaLat / 2) +
+            kotlin.math.cos(lat1) * kotlin.math.cos(lat2) *
+            kotlin.math.sin(deltaLon / 2) * kotlin.math.sin(deltaLon / 2)
+        return 2 * earthRadiusKm * kotlin.math.atan2(kotlin.math.sqrt(a), kotlin.math.sqrt(1 - a))
     }
 
     private fun findRoute() {
         if (isLoading) return
+        searchJob?.cancel()
+        searchAdapter.submitList(emptyList())
+        searchPanel.visibility = View.GONE
+        (getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager)
+            ?.hideSoftInputFromWindow(currentFocus?.windowToken, 0)
         val typedFrom = fromQuery.trim()
         val typedDestination = destinationQuery.trim()
         if (typedFrom.isBlank() && fromLocation == null) {
@@ -435,7 +540,7 @@ class RoutePlanActivity : AppCompatActivity(), OnMapReadyCallback {
                 fromLocation
             } else {
                 withContext(Dispatchers.IO) {
-                    runCatching { EarthPlaceSearch.search(typedFrom).firstOrNull() }.getOrNull()
+                    runCatching { searchPlaces(typedFrom).firstOrNull() }.getOrNull()
                 }?.also { place ->
                     fromPlace = place
                     fromLocation = LatLng(place.latitude, place.longitude)
@@ -450,7 +555,7 @@ class RoutePlanActivity : AppCompatActivity(), OnMapReadyCallback {
                 destination
             } else {
                 withContext(Dispatchers.IO) {
-                    runCatching { EarthPlaceSearch.search(typedDestination).firstOrNull() }.getOrNull()
+                    runCatching { searchPlaces(typedDestination).firstOrNull() }.getOrNull()
                 }?.also { place ->
                     destination = place
                     destinationQuery = place.name
@@ -486,6 +591,7 @@ class RoutePlanActivity : AppCompatActivity(), OnMapReadyCallback {
         routeJob?.cancel()
         isLoading = false
         screenState = ScreenState.INPUT
+        searchPanel.visibility = View.GONE
         updateScreen()
     }
 
@@ -670,6 +776,7 @@ class RoutePlanActivity : AppCompatActivity(), OnMapReadyCallback {
         if (!fromLat.isNaN() && !fromLon.isNaN()) fromLocation = LatLng(fromLat, fromLon)
         val fromName = savedInstanceState.getString(STATE_FROM_NAME)
         if (!fromLat.isNaN() && !fromLon.isNaN() && !fromName.isNullOrBlank()) {
+            fromQuery = fromName
             fromPlace = EarthPlace(
                 fromName,
                 savedInstanceState.getString(STATE_FROM_ADDRESS).orEmpty(),
@@ -765,6 +872,7 @@ class RoutePlanActivity : AppCompatActivity(), OnMapReadyCallback {
 
     private companion object {
         const val ROUTE_TIMEOUT_MS = 15_000L
+        const val LOCAL_SEARCH_RADIUS_KM = 120.0
         const val GOOGLE_MAPS_PACKAGE = "com.google.android.apps.maps"
         const val ROUTE_OUTLINE_COLOR = android.graphics.Color.WHITE
         const val ROUTE_LINE_COLOR = 0xFF2D7FF9.toInt()

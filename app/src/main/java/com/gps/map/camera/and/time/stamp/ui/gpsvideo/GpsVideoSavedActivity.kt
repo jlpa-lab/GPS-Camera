@@ -1,12 +1,13 @@
 package com.gps.map.camera.and.time.stamp.ui.gpsvideo
 
 import android.content.Intent
+import android.media.MediaMetadataRetriever
+import android.media.MediaPlayer
 import android.net.Uri
 import android.os.Bundle
 import android.view.View
 import android.widget.TextView
 import android.widget.Toast
-import android.widget.VideoView
 import androidx.appcompat.app.AppCompatActivity
 import com.gps.map.camera.and.time.stamp.R
 import com.gps.map.camera.and.time.stamp.ads.AdRemoteConfig
@@ -22,7 +23,7 @@ class GpsVideoSavedActivity : AppCompatActivity() {
     }
 
     private lateinit var savedVideoUri: Uri
-    private lateinit var player: VideoView
+    private lateinit var player: CenteredVideoView
     private lateinit var playButton: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -40,6 +41,7 @@ class GpsVideoSavedActivity : AppCompatActivity() {
         playButton = findViewById(R.id.gps_video_saved_play)
         player.setVideoURI(savedVideoUri)
         player.setOnPreparedListener { mediaPlayer ->
+            setPlayerVideoSize(mediaPlayer)
             mediaPlayer.isLooping = false
             mediaPlayer.start()
             playButton.setText(R.string.gps_video_pause)
@@ -79,6 +81,24 @@ class GpsVideoSavedActivity : AppCompatActivity() {
             findViewById(R.id.fr_banner),
             isCollapse = false
         )
+    }
+
+    private fun setPlayerVideoSize(mediaPlayer: MediaPlayer) {
+        val rotation = runCatching {
+            MediaMetadataRetriever().use { retriever ->
+                retriever.setDataSource(this, savedVideoUri)
+                retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)
+                    ?.toIntOrNull() ?: 0
+            }
+        }.getOrDefault(0)
+        val effectiveRotation = if (rotation % 180 != 0) {
+            rotation
+        } else if (mediaPlayer.videoWidth > mediaPlayer.videoHeight) {
+            90
+        } else {
+            0
+        }
+        player.setVideoSize(mediaPlayer.videoWidth, mediaPlayer.videoHeight, effectiveRotation)
     }
 
     private fun shareVideo() {

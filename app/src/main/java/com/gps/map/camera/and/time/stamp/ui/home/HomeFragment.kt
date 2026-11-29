@@ -2,15 +2,12 @@ package com.gps.map.camera.and.time.stamp.ui.home
 
 import android.os.Bundle
 import android.view.View
-import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.fragment.app.Fragment
 import com.gps.map.camera.and.time.stamp.R
-import com.gps.map.camera.and.time.stamp.ads.AdRemoteConfig
 import com.gps.map.camera.and.time.stamp.ads.AdsManager
-import com.gps.map.camera.and.time.stamp.ads.banner_collapsible_home
 import com.gps.map.camera.and.time.stamp.ads.bindNativeAdSlot
 import com.gps.map.camera.and.time.stamp.utils.Routes
 
@@ -20,12 +17,6 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
         super.onViewCreated(view, savedInstanceState)
         AdsManager.loadInterHome(requireActivity(), ignoreLimit = true)
         AdsManager.loadInterBack(requireActivity(), ignoreLimit = true)
-        AdsManager.loadBanner(
-            requireActivity(),
-            AdRemoteConfig.banner_collapsible_home,
-            view.findViewById(R.id.fr_banner_collapsible_home),
-            isCollapse = true
-        )
 
         val activity = requireActivity() as AppCompatActivity
         bindNativeAdSlot(
@@ -133,9 +124,4 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
         }
     }
 
-    override fun onDestroyView() {
-        val bannerFrame = view?.findViewById<FrameLayout>(R.id.fr_banner_collapsible_home)
-        AdsManager.destroyBanner(bannerFrame)
-        super.onDestroyView()
-    }
 }

@@ -20,10 +20,29 @@
             android:paddingTop="42dp"
             android:orientation="vertical">
 
+            <FrameLayout
+                android:id="@+id/permissions_header"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:gravity="center_vertical"
+                android:visibility="gone">
+
+                <ImageButton
+                    android:id="@+id/permissions_back"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:layout_gravity="start|center_vertical"
+                    android:background="?android:attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/back"
+                    android:padding="8dp"
+                    android:src="@drawable/ic_back_nav" />
+            </FrameLayout>
+
             <TextView
                 android:id="@+id/permissions_title"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
                 android:fontFamily="@font/poppins_bold"
                 android:includeFontPadding="false"
                 android:text="@string/permissions_title"

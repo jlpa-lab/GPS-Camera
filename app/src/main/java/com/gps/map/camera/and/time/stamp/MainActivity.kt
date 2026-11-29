@@ -3,13 +3,17 @@ package com.gps.map.camera.and.time.stamp
 import android.graphics.Color
 import android.os.Bundle
 import android.view.View
+import android.widget.FrameLayout
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.fragment.app.Fragment
+import com.gps.map.camera.and.time.stamp.ads.AdRemoteConfig
 import com.gps.map.camera.and.time.stamp.ads.AdsManager
+import com.gps.map.camera.and.time.stamp.ads.banner_home
+import com.gps.map.camera.and.time.stamp.ads.banner_collapsible_home
 import com.gps.map.camera.and.time.stamp.ui.home.HomeFragment
 import com.gps.map.camera.and.time.stamp.ui.settings.SettingsFragment
 import com.gps.map.camera.and.time.stamp.ui.tools.ToolsFragment
@@ -31,6 +35,11 @@ class MainActivity : AppCompatActivity() {
         if (savedInstanceState == null) {
             selectTab(0, HomeFragment())
         }
+    }
+
+    override fun onDestroy() {
+        AdsManager.destroyBanner(findViewById<FrameLayout>(R.id.fr_banner_collapsible_home))
+        super.onDestroy()
     }
 
     private fun configureSystemBars() {
@@ -87,6 +96,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun selectTab(index: Int, fragment: Fragment) {
+        loadNavigationBanner(index)
         supportFragmentManager.beginTransaction()
             .replace(R.id.main_fragment_container, fragment)
             .commit()
@@ -94,5 +104,15 @@ class MainActivity : AppCompatActivity() {
         navItems.forEachIndexed { itemIndex, item ->
             item.isSelected = itemIndex == index
         }
+    }
+
+    private fun loadNavigationBanner(index: Int) {
+        val isHome = index == 0
+        AdsManager.loadBanner(
+            this,
+            if (isHome) AdRemoteConfig.banner_collapsible_home else AdRemoteConfig.banner_home,
+            findViewById(R.id.fr_banner_collapsible_home),
+            isCollapse = isHome
+        )
     }
 }

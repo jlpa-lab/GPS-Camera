@@ -33,9 +33,11 @@ class LocationPlaceAdapter(
 
     inner class PlaceViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
         private val name = itemView.findViewById<TextView>(R.id.location_search_result_name)
+        private val address = itemView.findViewById<TextView>(R.id.location_search_result_address)
 
         fun bind(place: EarthPlace) {
             name.text = place.name
+            address.text = place.address
             itemView.setOnClickListener { onPlaceClick(place) }
         }
     }

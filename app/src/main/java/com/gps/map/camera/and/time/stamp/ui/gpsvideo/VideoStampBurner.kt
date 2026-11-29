@@ -46,6 +46,13 @@ object VideoStampBurner {
             val videoFormat = extractor.getTrackFormat(videoTrack)
             val width = videoFormat.getInteger(MediaFormat.KEY_WIDTH)
             val height = videoFormat.getInteger(MediaFormat.KEY_HEIGHT)
+            val rotation = videoFormat.getInteger(MediaFormat.KEY_ROTATION, 0)
+                .let { ((it % 360) + 360) % 360 }
+            // CameraX may store a portrait capture as a landscape-coded frame
+            // plus a 90/270 degree track hint. Export a physically portrait
+            // stream so the saved file has the right shape in every player.
+            val outputWidth = if (rotation % 180 != 0) height else width
+            val outputHeight = if (rotation % 180 != 0) width else height
             val frameRate = if (videoFormat.containsKey(MediaFormat.KEY_FRAME_RATE)) {
                 videoFormat.getInteger(MediaFormat.KEY_FRAME_RATE)
             } else 30
@@ -57,7 +64,11 @@ object VideoStampBurner {
             val audioTrack = findTrack(audioExtractor, "audio/")
             val audioFormat = audioTrack?.let { audioExtractor.getTrackFormat(it) }
 
-            val encodeFormat = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, width, height).apply {
+            val encodeFormat = MediaFormat.createVideoFormat(
+                MediaFormat.MIMETYPE_VIDEO_AVC,
+                outputWidth,
+                outputHeight
+            ).apply {
                 setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfoSurface.COLOR_FORMAT_SURFACE)
                 setInteger(MediaFormat.KEY_BIT_RATE, width * height * 4)
                 setInteger(MediaFormat.KEY_FRAME_RATE, frameRate)
@@ -66,7 +77,7 @@ object VideoStampBurner {
             encoder = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
             encoder.configure(encodeFormat, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
             val encoderSurface = encoder.createInputSurface()
-            renderer = FrameRenderer(width, height, encoderSurface)
+            renderer = FrameRenderer(outputWidth, outputHeight, encoderSurface, rotation)
             encoder.start()
 
             decoder = MediaCodec.createDecoderByType(videoMime)
@@ -74,7 +85,6 @@ object VideoStampBurner {
             decoder.start()
             extractor.selectTrack(videoTrack)
             muxer = MediaMuxer(output.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
-
             var videoMuxerTrack = -1
             var audioMuxerTrack = -1
             var muxerStarted = false
@@ -171,7 +181,12 @@ object VideoStampBurner {
                             val stampSecond = decoderInfo.presentationTimeUs / 1_000_000L
                             if (lastStampBitmap == null || stampSecond != lastStampSecond) {
                                 lastStampBitmap?.recycle()
-                                lastStampBitmap = createStamp(width, height, stamp, decoderInfo.presentationTimeUs)
+                                lastStampBitmap = createStamp(
+                                    outputWidth,
+                                    outputHeight,
+                                    stamp,
+                                    decoderInfo.presentationTimeUs
+                                )
                                 lastStampSecond = stampSecond
                             }
                             renderer.draw(lastStampBitmap!!, decoderInfo.presentationTimeUs)
@@ -251,7 +266,12 @@ object VideoStampBurner {
         }
     }
 
-    private class FrameRenderer(private val width: Int, private val height: Int, encoderSurface: Surface) {
+    private class FrameRenderer(
+        private val width: Int,
+        private val height: Int,
+        encoderSurface: Surface,
+        rotation: Int
+    ) {
         private val display = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY)
         private val context: android.opengl.EGLContext
         private val window: android.opengl.EGLSurface
@@ -259,6 +279,12 @@ object VideoStampBurner {
         private val overlayTexture: Int
         private val surfaceTexture: SurfaceTexture
         val decoderSurface: Surface
+        private val externalTexCoords = when (((rotation % 360) + 360) % 360) {
+            90 -> ROTATE_90_TEX
+            180 -> ROTATE_180_TEX
+            270 -> ROTATE_270_TEX
+            else -> FULL_TEX
+        }
         private var frameAvailable = false
         private val frameLock = Object()
         private var currentOverlay: Bitmap? = null
@@ -332,7 +358,7 @@ object VideoStampBurner {
             GLES20.glEnableVertexAttribArray(position)
             GLES20.glEnableVertexAttribArray(texture)
             GLES20.glVertexAttribPointer(position, 2, GLES20.GL_FLOAT, false, 0, FULL_QUAD)
-            GLES20.glVertexAttribPointer(texture, 2, GLES20.GL_FLOAT, false, 0, FULL_TEX)
+            GLES20.glVertexAttribPointer(texture, 2, GLES20.GL_FLOAT, false, 0, externalTexCoords)
             val transform = FloatArray(16)
             surfaceTexture.getTransformMatrix(transform)
             GLES20.glUniformMatrix4fv(matrix, 1, false, transform, 0)
@@ -407,6 +433,15 @@ object VideoStampBurner {
             }
             private val FULL_TEX = java.nio.ByteBuffer.allocateDirect(8 * 4).order(java.nio.ByteOrder.nativeOrder()).asFloatBuffer().apply {
                 put(floatArrayOf(0f, 1f, 1f, 1f, 0f, 0f, 1f, 0f)).position(0)
+            }
+            private val ROTATE_90_TEX = java.nio.ByteBuffer.allocateDirect(8 * 4).order(java.nio.ByteOrder.nativeOrder()).asFloatBuffer().apply {
+                put(floatArrayOf(1f, 1f, 1f, 0f, 0f, 1f, 0f, 0f)).position(0)
+            }
+            private val ROTATE_180_TEX = java.nio.ByteBuffer.allocateDirect(8 * 4).order(java.nio.ByteOrder.nativeOrder()).asFloatBuffer().apply {
+                put(floatArrayOf(1f, 0f, 0f, 0f, 1f, 1f, 0f, 1f)).position(0)
+            }
+            private val ROTATE_270_TEX = java.nio.ByteBuffer.allocateDirect(8 * 4).order(java.nio.ByteOrder.nativeOrder()).asFloatBuffer().apply {
+                put(floatArrayOf(0f, 0f, 0f, 1f, 1f, 0f, 1f, 1f)).position(0)
             }
             private const val EXTERNAL_VERTEX = """
                 attribute vec4 aPosition;

@@ -18,8 +18,14 @@ object ThemeManager {
     }
 
     fun initialize(context: Context) {
-        val saved = AppSharedPreferencesApp(context.applicationContext).appearanceMode
-        val appearance = AppearanceOption.fromKey(saved)
+        val preferences = AppSharedPreferencesApp(context.applicationContext)
+        // Only the dark theme is currently supported. Normalize older saved
+        // System/Light selections so the Settings screen and the actual app
+        // theme stay consistent.
+        val appearance = AppearanceOption.DARK
+        if (preferences.appearanceMode != appearance.key) {
+            preferences.appearanceMode = appearance.key
+        }
         val mode = when (appearance) {
             AppearanceOption.SYSTEM -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
             AppearanceOption.LIGHT -> AppCompatDelegate.MODE_NIGHT_NO

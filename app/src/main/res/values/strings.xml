@@ -160,6 +160,11 @@
     <string name="permissions_settings_hint">Manage access anytime in Settings.</string>
     <string name="permissions_toggle_description">Enable permission</string>
     <string name="permissions_manage_access_message">Android controls this permission. Turn it on or off from the app settings page.</string>
+    <string name="permissions_retry_title">Allow %1$s access?</string>
+    <string name="permissions_retry_message">You denied %1$s access. Allow it to use this GPS Camera feature.</string>
+    <string name="permissions_settings_title">%1$s permission needed</string>
+    <string name="permissions_settings_message">Android is no longer showing the permission prompt. Enable %1$s from GPS Camera app settings to continue.</string>
+    <string name="permissions_not_now">Not now</string>
     <string name="settings_open_settings">Open app settings</string>
     <string name="settings_rate_unavailable">The Play Store is not available.</string>
     <string name="settings_link_unavailable">Could not open this link.</string>
@@ -215,6 +220,8 @@
     <string name="route_plan_search_hint">Search a place</string>
     <string name="route_plan_search_enter_destination">Enter a destination to search.</string>
     <string name="route_plan_search_no_results">No places found. Try another search.</string>
+    <string name="route_plan_search_type_origin">Type a starting point above to see nearby places.</string>
+    <string name="route_plan_search_type_destination">Type a destination above to see nearby places.</string>
     <string name="route_plan_location_permission_message">Location permission is needed to use your current location.</string>
     <string name="route_plan_location_disabled_message">Turn on GPS to use your current location.</string>
     <string name="route_plan_location_unavailable_message">Waiting for a reliable GPS fix.</string>

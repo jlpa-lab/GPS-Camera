@@ -458,7 +458,10 @@ class CameraStampEditorActivity : AppCompatActivity(), OnMapReadyCallback {
         val customization = stampCustomization ?: StampCustomizationStore.read(this).also {
             stampCustomization = it
         }
-        templateOverlay.setCustomization(customization)
+        // GPS Camera uses the movable map card as its map presentation. The
+        // template's optional map slot is a separate, small decoration and
+        // must not replace the card in the editor or saved photo.
+        templateOverlay.setCustomization(customization.copy(showMapIcon = false))
         templateOverlay.setRenderData(
             StampRenderData(
                 address = address.ifBlank { getString(R.string.address_loading) },
@@ -808,17 +811,12 @@ class CameraStampEditorActivity : AppCompatActivity(), OnMapReadyCallback {
         }
     }
 
-    /**
-     * Templates that contain a map icon render the map inside the shared stamp
-     * overlay. Keep the legacy floating map card only for templates without a
-     * template map so the editor and exported image never show two maps.
-     */
+    /** Keeps the movable map card as the single map presentation in GPS Camera. */
     private fun updateStandaloneMapVisibility() {
-        val usesTemplateMap = stampCustomization?.showMapIcon == true
-        val showStandaloneMap = mapCardVisible && !toolsCameraMode && !usesTemplateMap
-        // Keep the MapView attached so Google can render a real snapshot for
-        // the template slot, but make it transparent whenever the template is
-        // the visible floating map so there is never a duplicate card.
+        val showStandaloneMap = mapCardVisible && !toolsCameraMode
+        // The movable card is the map shown by GPS Camera. Keep it visible
+        // even when the selected template has its own optional map setting;
+        // refreshTemplateOverlay suppresses that small template slot.
         mapCard.visibility = View.VISIBLE
         mapCard.alpha = if (showStandaloneMap) 1f else 0f
         mapCard.isClickable = showStandaloneMap
@@ -933,14 +931,20 @@ class CameraStampEditorActivity : AppCompatActivity(), OnMapReadyCallback {
             photoOffsetY = photoView.translationY / photoView.height
         }
         if (mapCard.width > 0 && mapCard.height > 0 && photoView.width > 0 && photoView.height > 0) {
-            val scale = mapCard.scaleX
-            val visualLeft = mapCard.x + mapCard.width * (1f - scale) / 2f
-            val visualTop = mapCard.y + mapCard.height * (1f - scale) / 2f
+            // mapCard is a sibling of mediaFrame, so its x/y are relative to
+            // the editor root while the export canvas starts at photoView's
+            // top-left. Subtract the media-frame origin before converting to
+            // fractions; otherwise the saved map is shifted by the whole
+            // preview card and can be clipped at the bottom of the photo.
+            val scaleX = mapCard.scaleX
+            val scaleY = mapCard.scaleY
+            val visualLeft = mapCard.x - mediaFrame.x + mapCard.width * (1f - scaleX) / 2f
+            val visualTop = mapCard.y - mediaFrame.y + mapCard.height * (1f - scaleY) / 2f
             mapCardBoundsFraction = RectF(
                 visualLeft / photoView.width,
                 visualTop / photoView.height,
-                (visualLeft + mapCard.width * scale) / photoView.width,
-                (visualTop + mapCard.height * scale) / photoView.height
+                (visualLeft + mapCard.width * scaleX) / photoView.width,
+                (visualTop + mapCard.height * scaleY) / photoView.height
             )
         }
         // Capture this before the asynchronous render starts. The activity can
@@ -1077,35 +1081,24 @@ class CameraStampEditorActivity : AppCompatActivity(), OnMapReadyCallback {
             canvas.restore()
         }
         val scale = maxOf(1f, photo.width / 1080f)
-        val floatingBitmap = when {
+        val templateImageBitmap = when {
             swappedImages -> decodePhotoWithOrientation(sourcePhotoUri)
             !useLiveMapInTemplate && stampImageUri != null -> decodePhotoWithOrientation(stampImageUri!!)
             else -> mapBitmap ?: latestMapBitmap
         }
-        if (floatingBitmap != null && mapCardVisibleForExport) {
-            val mapWidth = photo.width * 0.38f
-            val mapHeight = mapWidth * 1.05f
-            val savedBounds = mapCardBoundsFraction
-            val mapRect = if (savedBounds != null) {
-                RectF(savedBounds.left * photo.width, savedBounds.top * photo.height,
-                    savedBounds.right * photo.width, savedBounds.bottom * photo.height)
-            } else {
-                RectF((photo.width - mapWidth) / 2f, photo.height * 0.39f,
-                    (photo.width + mapWidth) / 2f, photo.height * 0.39f + mapHeight)
-            }
-            val clip = Path().apply { addRoundRect(mapRect, 28f * scale, 28f * scale, Path.Direction.CW) }
-            canvas.save()
-            canvas.clipPath(clip)
-            canvas.drawBitmap(floatingBitmap, null, mapRect, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
-            canvas.restore()
-        }
+        val floatingMapBitmap = mapBitmap ?: latestMapBitmap
         if (locationPillVisible) drawLocationPill(canvas, photo)
         if (templateVisible) {
             val customization = stampCustomization ?: StampCustomizationStore.read(this)
+            val renderedCustomization = if (mapCardVisibleForExport && !toolsCameraMode) {
+                customization.copy(showMapIcon = false)
+            } else {
+                customization
+            }
             StampRenderer.draw(
                 canvas = canvas,
                 bounds = RectF(0f, 0f, photo.width.toFloat(), photo.height.toFloat()),
-                settings = customization,
+                settings = renderedCustomization,
                 data = StampRenderData(
                     address = address
                         .takeIf { it.isNotBlank() && it != getString(R.string.address_loading) }
@@ -1122,11 +1115,32 @@ class CameraStampEditorActivity : AppCompatActivity(), OnMapReadyCallback {
                 // The template's map/image slot is the same floating image
                 // used by Swap and Change Image. Do not force it back to the
                 // live map when the user selected a replacement image.
-                map = floatingBitmap ?: mapBitmap
+                map = templateImageBitmap ?: mapBitmap
             )
         }
-        if (floatingBitmap != null && floatingBitmap !== mapBitmap && !floatingBitmap.isRecycled) {
-            floatingBitmap.recycle()
+        // The editor's map card is a sibling drawn above the media frame and
+        // therefore above the template overlay. Draw it last so a map dragged
+        // over the stamp is preserved in the saved photo exactly as previewed.
+        if (floatingMapBitmap != null && mapCardVisibleForExport) {
+            val mapWidth = photo.width * 0.38f
+            val mapHeight = mapWidth * 1.05f
+            val savedBounds = mapCardBoundsFraction
+            val mapRect = if (savedBounds != null) {
+                RectF(savedBounds.left * photo.width, savedBounds.top * photo.height,
+                    savedBounds.right * photo.width, savedBounds.bottom * photo.height)
+            } else {
+                RectF((photo.width - mapWidth) / 2f, photo.height * 0.39f,
+                    (photo.width + mapWidth) / 2f, photo.height * 0.39f + mapHeight)
+            }
+            val clip = Path().apply { addRoundRect(mapRect, 28f * scale, 28f * scale, Path.Direction.CW) }
+            canvas.save()
+            canvas.clipPath(clip)
+            canvas.drawBitmap(floatingMapBitmap, null, mapRect, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+            canvas.restore()
+        }
+        if (templateImageBitmap != null && templateImageBitmap !== mapBitmap &&
+            templateImageBitmap !== latestMapBitmap && !templateImageBitmap.isRecycled) {
+            templateImageBitmap.recycle()
         }
         return result
     }

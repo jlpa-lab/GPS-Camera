@@ -42,7 +42,7 @@
         android:background="@drawable/bg_area_measurement_card"
         android:clipToOutline="true">
 
-        <VideoView
+        <com.gps.map.camera.and.time.stamp.ui.gpsvideo.CenteredVideoView
             android:id="@+id/gps_video_saved_player"
             android:layout_width="match_parent"
             android:layout_height="match_parent"

@@ -213,19 +213,4 @@
         </LinearLayout>
     </LinearLayout>
     </ScrollView>
-        <FrameLayout
-            android:id="@+id/fr_banner_collapsible_home"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_gravity="bottom"
-            android:gravity="bottom"
-            android:background="@color/black">
-
-            <include
-                android:layout_gravity="bottom"
-                android:id="@+id/include_banner_collapsible_home"
-                layout="@layout/layout_banner_control"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content" />
-        </FrameLayout>
-    </LinearLayout>
+</LinearLayout>

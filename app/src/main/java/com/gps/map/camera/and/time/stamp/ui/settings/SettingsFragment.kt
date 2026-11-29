@@ -131,7 +131,8 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
         showChoiceDialog(
             title = getString(R.string.settings_choose_appearance),
             labels = options.map(::appearanceLabel),
-            selectedIndex = options.indexOf(state.appearance)
+            selectedIndex = options.indexOf(AppearanceOption.DARK),
+            enabled = listOf(false, false, true)
         ) { dialog, which ->
             val selected = options[which]
             state = state.copy(appearance = selected)
@@ -166,6 +167,7 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
         title: String,
         labels: List<String>,
         selectedIndex: Int,
+        enabled: List<Boolean> = labels.map { true },
         onSelected: (Dialog, Int) -> Unit
     ) {
         val dialog = Dialog(requireContext())
@@ -187,10 +189,19 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
                 "settings_choice_option_${rowNumber}_radio", "id", requireContext().packageName
             )
             val row = content.findViewById<LinearLayout>(rowId)
+            val optionEnabled = enabled.getOrElse(index) { true }
             row.visibility = View.VISIBLE
+            row.alpha = if (optionEnabled) 1f else 0.42f
+            row.isClickable = optionEnabled
+            row.isFocusable = optionEnabled
             row.findViewById<TextView>(labelId).text = label
-            row.findViewById<RadioButton>(radioId).isChecked = index == selectedIndex
-            row.setOnClickListener { onSelected(dialog, index) }
+            row.findViewById<RadioButton>(radioId).apply {
+                isChecked = index == selectedIndex
+                isEnabled = optionEnabled
+            }
+            row.setOnClickListener {
+                if (optionEnabled) onSelected(dialog, index)
+            }
         }
         for (index in labels.size + 1..3) {
             val rowId = resources.getIdentifier(

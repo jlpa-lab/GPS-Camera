@@ -19,12 +19,12 @@ import android.os.SystemClock
 import android.provider.MediaStore
 import android.provider.Settings
 import android.view.View
+import android.view.Surface
 import android.view.WindowManager
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.TextView
 import android.widget.Toast
-import android.widget.VideoView
 import android.widget.FrameLayout
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
@@ -32,6 +32,7 @@ import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.AspectRatio
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.video.FileOutputOptions
@@ -101,7 +102,7 @@ class GpsVideoActivity : AppCompatActivity() {
     private lateinit var micIcon: ImageView
     private lateinit var micLabel: TextView
     private lateinit var zoomButton: TextView
-    private lateinit var player: VideoView
+    private lateinit var player: CenteredVideoView
     private lateinit var saveProgress: View
     private lateinit var positionText: TextView
     private lateinit var playButton: TextView
@@ -329,10 +330,15 @@ class GpsVideoActivity : AppCompatActivity() {
                 cameraProvider = provider
                 provider.unbindAll()
 
-                val preview = Preview.Builder().build().apply {
+                val targetRotation = cameraPreview.display?.rotation ?: Surface.ROTATION_0
+                val preview = Preview.Builder()
+                    .setTargetAspectRatio(AspectRatio.RATIO_16_9)
+                    .setTargetRotation(targetRotation)
+                    .build().apply {
                     setSurfaceProvider(cameraPreview.surfaceProvider)
                 }
                 val recorder = Recorder.Builder()
+                    .setAspectRatio(AspectRatio.RATIO_16_9)
                     .setQualitySelector(
                         QualitySelector.from(
                             Quality.FHD,
@@ -340,7 +346,9 @@ class GpsVideoActivity : AppCompatActivity() {
                         )
                     )
                     .build()
-                videoCapture = VideoCapture.withOutput(recorder)
+                videoCapture = VideoCapture.withOutput(recorder).apply {
+                    this.targetRotation = targetRotation
+                }
                 activeCamera = provider.bindToLifecycle(
                     this,
                     cameraSelector,
@@ -583,10 +591,7 @@ class GpsVideoActivity : AppCompatActivity() {
         player.setVideoURI(uri)
         player.setOnPreparedListener { mediaPlayer ->
             previewPlayer = mediaPlayer
-            (player as? CenteredVideoView)?.setVideoSize(
-                mediaPlayer.videoWidth,
-                mediaPlayer.videoHeight
-            )
+            setPlayerVideoSize(uri, mediaPlayer)
             mediaPlayer.isLooping = false
             mediaPlayer.setVolume(if (isSoundEnabled) 1f else 0f, if (isSoundEnabled) 1f else 0f)
             mediaPlayer.start()
@@ -606,6 +611,26 @@ class GpsVideoActivity : AppCompatActivity() {
             player.start()
             playButton.setText(R.string.gps_video_pause)
         }
+    }
+
+    private fun setPlayerVideoSize(uri: Uri, mediaPlayer: MediaPlayer) {
+        val rotation = runCatching {
+            MediaMetadataRetriever().use { retriever ->
+                retriever.setDataSource(this, uri)
+                retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)
+                    ?.toIntOrNull() ?: 0
+            }
+        }.getOrDefault(0)
+        val effectiveRotation = if (rotation % 180 != 0) {
+            rotation
+        } else if (mediaPlayer.videoWidth > mediaPlayer.videoHeight) {
+            // Some CameraX devices expose the raw temporary file without the
+            // rotation tag even though the capture was made in portrait.
+            90
+        } else {
+            0
+        }
+        player.setVideoSize(mediaPlayer.videoWidth, mediaPlayer.videoHeight, effectiveRotation)
     }
 
     private fun toggleSound() {

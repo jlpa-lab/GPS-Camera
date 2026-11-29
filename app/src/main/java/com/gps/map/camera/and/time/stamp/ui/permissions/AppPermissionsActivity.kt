@@ -1,20 +1,25 @@
 package com.gps.map.camera.and.time.stamp.ui.permissions
 
 import android.Manifest
+import android.app.Dialog
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import android.view.KeyEvent
 import android.view.View
+import android.view.WindowManager
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.widget.SwitchCompat
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import com.gps.map.camera.and.time.stamp.R
+import com.gps.map.camera.and.time.stamp.app.ResumeAdsEntryRule
 import com.gps.map.camera.and.time.stamp.databinding.ActivityAppPermissionsBinding
 import com.gps.map.camera.and.time.stamp.ui.BaseActivity
 import com.gps.map.camera.and.time.stamp.utils.Routes
@@ -78,17 +83,23 @@ class AppPermissionsActivity : BaseActivity<ActivityAppPermissionsBinding>() {
     private val fromOnboarding: Boolean
         get() = intent.getBooleanExtra(EXTRA_FROM_ONBOARDING, false)
 
-    private val permissionPreferences by lazy {
-        getSharedPreferences("app_permissions", MODE_PRIVATE)
-    }
-
     private var syncingPermissionSwitches = false
+    private var requestedPermissionKind: PermissionKind? = null
+    private var permissionDialog: Dialog? = null
 
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) {
+        val requestedKind = requestedPermissionKind
+        requestedPermissionKind = null
         refreshPermissionRows()
-        if (fromOnboarding && allPermissionsGranted()) {
+        if (requestedKind != null && !isPermissionGranted(requestedKind)) {
+            // Android can close the system prompt without granting anything
+            // (including when the user taps Deny). Keep the user in our
+            // permission flow and offer a clear next action instead of
+            // silently sending them to Settings.
+            showPermissionFollowUpDialog(requestedKind)
+        } else if (fromOnboarding && allPermissionsGranted()) {
             finishPermissionFlow()
         } else if (!fromOnboarding && allPermissionsGranted()) {
             finish()
@@ -101,6 +112,11 @@ class AppPermissionsActivity : BaseActivity<ActivityAppPermissionsBinding>() {
         if (fromOnboarding && allPermissionsGranted()) {
             finishPermissionFlow()
             return
+        }
+
+        if (!fromOnboarding) {
+            findViewById<View>(R.id.permissions_header).visibility = View.VISIBLE
+            findViewById<View>(R.id.permissions_back).setOnClickListener { finish() }
         }
 
         PermissionKind.entries.forEach { kind ->
@@ -140,6 +156,12 @@ class AppPermissionsActivity : BaseActivity<ActivityAppPermissionsBinding>() {
         if (::mBinding.isInitialized) refreshPermissionRows()
     }
 
+    override fun onDestroy() {
+        permissionDialog?.dismiss()
+        permissionDialog = null
+        super.onDestroy()
+    }
+
     override fun onActivityBackPressed() {
         if (!fromOnboarding) finish()
     }
@@ -147,26 +169,22 @@ class AppPermissionsActivity : BaseActivity<ActivityAppPermissionsBinding>() {
     private fun onPermissionSelected(kind: PermissionKind) {
         if (isPermissionGranted(kind)) {
             // Android does not allow an app to revoke its own runtime permission.
-            // Explain the platform behavior instead of leaving a tap with no result.
             refreshPermissionRows()
             showPermissionSettingsDialog(kind)
             return
         }
 
-        val missing = kind.permissions().filterNot(::hasPermission)
-        val requestedBefore = permissionPreferences.getBoolean(kind.name, false)
-        val canShowSystemPrompt = missing.any {
-            ActivityCompat.shouldShowRequestPermissionRationale(this, it)
-        }
+        requestPermission(kind)
+    }
 
-        if (requestedBefore && missing.isNotEmpty() && !canShowSystemPrompt) {
-            // A permanently denied permission cannot be requested again from the app.
-            // Give the user a direct, visible recovery path.
-            showPermissionSettingsDialog(kind)
+    private fun requestPermission(kind: PermissionKind) {
+        val missing = kind.permissions().filterNot(::hasPermission)
+        if (missing.isEmpty()) {
+            refreshPermissionRows()
             return
         }
 
-        permissionPreferences.edit().putBoolean(kind.name, true).apply()
+        requestedPermissionKind = kind
         permissionLauncher.launch(missing.toTypedArray())
     }
 
@@ -201,20 +219,111 @@ class AppPermissionsActivity : BaseActivity<ActivityAppPermissionsBinding>() {
     private fun hasPermission(permission: String): Boolean =
         ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED
 
+    private fun showPermissionFollowUpDialog(kind: PermissionKind) {
+        val missing = kind.permissions().filterNot(::hasPermission)
+        val canRequestAgain = missing.any {
+            ActivityCompat.shouldShowRequestPermissionRationale(this, it)
+        }
+
+        if (canRequestAgain) {
+            showPermissionDialog(
+                kind = kind,
+                title = getString(R.string.permissions_retry_title, getString(kind.titleRes)),
+                message = getString(
+                    R.string.permissions_retry_message,
+                    getString(kind.titleRes)
+                ),
+                primaryText = getString(R.string.try_again),
+                secondaryText = getString(R.string.permissions_not_now),
+                onPrimary = { requestPermission(kind) },
+                onSecondary = {}
+            )
+        } else {
+            showPermissionSettingsDialog(kind)
+        }
+    }
+
     private fun showPermissionSettingsDialog(kind: PermissionKind) {
-        AlertDialog.Builder(this)
-            .setTitle(getString(kind.titleRes))
-            .setMessage(R.string.permissions_manage_access_message)
-            .setNegativeButton(android.R.string.cancel, null)
-            .setPositiveButton(R.string.open_settings) { _, _ ->
-                startActivity(
-                    Intent(
-                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                        Uri.fromParts("package", packageName, null)
-                    )
-                )
+        showPermissionDialog(
+            kind = kind,
+            title = getString(R.string.permissions_settings_title, getString(kind.titleRes)),
+            message = getString(
+                R.string.permissions_settings_message,
+                getString(kind.titleRes)
+            ),
+            primaryText = getString(R.string.open_settings),
+            secondaryText = getString(R.string.permissions_not_now),
+            onPrimary = { openApplicationSettings() },
+            onSecondary = {}
+        )
+    }
+
+    private fun showPermissionDialog(
+        kind: PermissionKind,
+        title: String,
+        message: String,
+        primaryText: String,
+        secondaryText: String,
+        onPrimary: () -> Unit,
+        onSecondary: () -> Unit
+    ) {
+        permissionDialog?.dismiss()
+
+        val dialog = Dialog(this)
+        permissionDialog = dialog
+        dialog.setContentView(R.layout.dialog_app_permission)
+        dialog.setCancelable(false)
+        dialog.setCanceledOnTouchOutside(false)
+        dialog.setOnKeyListener { _, keyCode, event ->
+            keyCode == KeyEvent.KEYCODE_BACK && event.action == KeyEvent.ACTION_UP
+        }
+
+        dialog.findViewById<ImageView>(R.id.permission_dialog_icon)
+            .setImageResource(kind.iconRes)
+        dialog.findViewById<TextView>(R.id.permission_dialog_title).text = title
+        dialog.findViewById<TextView>(R.id.permission_dialog_message).text = message
+        dialog.findViewById<TextView>(R.id.permission_dialog_primary).apply {
+            text = primaryText
+            setOnClickListener {
+                dialog.dismiss()
+                if (permissionDialog === dialog) permissionDialog = null
+                onPrimary()
             }
-            .show()
+        }
+        dialog.findViewById<TextView>(R.id.permission_dialog_secondary).apply {
+            text = secondaryText
+            setOnClickListener {
+                dialog.dismiss()
+                if (permissionDialog === dialog) permissionDialog = null
+                onSecondary()
+            }
+        }
+
+        dialog.setOnDismissListener {
+            if (permissionDialog === dialog) permissionDialog = null
+        }
+        dialog.show()
+        dialog.window?.apply {
+            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            attributes = attributes.apply { dimAmount = 0.52f }
+            setLayout(
+                (resources.displayMetrics.widthPixels * 0.88f).toInt(),
+                WindowManager.LayoutParams.WRAP_CONTENT
+            )
+        }
+    }
+
+    private fun openApplicationSettings() {
+        // Returning from Android's app-settings page must reveal this
+        // permission screen directly, without the app-level Welcome Back flow.
+        ResumeAdsEntryRule.suppressNextResume()
+        startActivity(
+            Intent(
+                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.fromParts("package", packageName, null)
+            )
+        )
     }
 
     private fun finishPermissionFlow() {
