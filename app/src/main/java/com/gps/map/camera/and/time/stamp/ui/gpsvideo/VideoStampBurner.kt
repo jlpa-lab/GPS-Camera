@@ -260,7 +260,8 @@ object VideoStampBurner {
             canvas = canvas,
             bounds = RectF(0f, 0f, width.toFloat(), height.toFloat()),
             settings = data.customization,
-            data = renderData
+            data = renderData,
+            horizontalMarginFraction = StampRenderer.VIDEO_SAFE_HORIZONTAL_MARGIN_FRACTION
         )
         return bitmap
     }
@@ -299,13 +300,6 @@ object VideoStampBurner {
         private val overlayTexture: Int
         private val surfaceTexture: SurfaceTexture
         val decoderSurface: Surface
-
-        private val rotationMatrix = FloatArray(16).apply {
-            Matrix.setIdentityM(this, 0)
-            if (rotation != 0) {
-                Matrix.rotateM(this, 0, -rotation.toFloat(), 0f, 0f, 1f)
-            }
-        }
 
         private var frameAvailable = false
         private val frameLock = Object()
@@ -387,16 +381,20 @@ object VideoStampBurner {
             val transform = FloatArray(16)
             surfaceTexture.getTransformMatrix(transform)
 
-            // Dynamically detect whether SurfaceTexture's uTexMatrix already contains rotation from hardware decoder
+            // Some decoders include rotation in SurfaceTexture's transform.
+            // If not, rotate the sampled video coordinates rather than the
+            // screen-space quad so the full frame stays inside the output.
             val hasHardwareDecoderRotation = abs(transform[1]) > 0.01f || abs(transform[4]) > 0.01f
 
-            val effectiveRotationMatrix = FloatArray(16)
-            Matrix.setIdentityM(effectiveRotationMatrix, 0)
+            val textureRotationMatrix = FloatArray(16)
+            Matrix.setIdentityM(textureRotationMatrix, 0)
             if (!hasHardwareDecoderRotation && rotation != 0) {
-                Matrix.rotateM(effectiveRotationMatrix, 0, -rotation.toFloat(), 0f, 0f, 1f)
+                Matrix.translateM(textureRotationMatrix, 0, 0.5f, 0.5f, 0f)
+                Matrix.rotateM(textureRotationMatrix, 0, rotation.toFloat(), 0f, 0f, 1f)
+                Matrix.translateM(textureRotationMatrix, 0, -0.5f, -0.5f, 0f)
             }
 
-            GLES20.glUniformMatrix4fv(rotLoc, 1, false, effectiveRotationMatrix, 0)
+            GLES20.glUniformMatrix4fv(rotLoc, 1, false, textureRotationMatrix, 0)
             GLES20.glUniformMatrix4fv(matrixLoc, 1, false, transform, 0)
 
             GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
@@ -483,8 +481,8 @@ object VideoStampBurner {
                 uniform mat4 uRotationMatrix;
                 varying vec2 vTexCoord;
                 void main() { 
-                    gl_Position = uRotationMatrix * aPosition;
-                    vTexCoord = (uTexMatrix * aTexCoord).xy; 
+                    gl_Position = aPosition;
+                    vTexCoord = (uTexMatrix * uRotationMatrix * aTexCoord).xy;
                 }
             """
             private const val EXTERNAL_FRAGMENT = """

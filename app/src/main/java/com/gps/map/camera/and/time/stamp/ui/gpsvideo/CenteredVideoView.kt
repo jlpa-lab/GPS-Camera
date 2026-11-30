@@ -109,10 +109,12 @@ class CenteredVideoView @JvmOverloads constructor(
                 availableWidth.toFloat() / displayedWidth,
                 availableHeight.toFloat() / displayedHeight
             )
-            setMeasuredDimension(
-                (displayedWidth * scale).toInt(),
-                (displayedHeight * scale).toInt()
-            )
+            val targetWidth = (displayedWidth * scale).toInt()
+            val targetHeight = (displayedHeight * scale).toInt()
+            val childWidthSpec = MeasureSpec.makeMeasureSpec(targetWidth, MeasureSpec.EXACTLY)
+            val childHeightSpec = MeasureSpec.makeMeasureSpec(targetHeight, MeasureSpec.EXACTLY)
+            measureChildren(childWidthSpec, childHeightSpec)
+            setMeasuredDimension(targetWidth, targetHeight)
         } else {
             super.onMeasure(widthMeasureSpec, heightMeasureSpec)
         }

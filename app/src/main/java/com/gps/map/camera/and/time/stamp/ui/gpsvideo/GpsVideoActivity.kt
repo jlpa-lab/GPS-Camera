@@ -56,6 +56,7 @@ import com.gps.map.camera.and.time.stamp.ui.stamptemplate.StampCustomization
 import com.gps.map.camera.and.time.stamp.ui.stamptemplate.StampCustomizationStore
 import com.gps.map.camera.and.time.stamp.ui.stamptemplate.StampOverlayView
 import com.gps.map.camera.and.time.stamp.ui.stamptemplate.StampRenderData
+import com.gps.map.camera.and.time.stamp.ui.stamptemplate.StampRenderer
 import com.gps.map.camera.and.time.stamp.ui.stamptemplate.OpenMeteoWeather
 import com.gps.map.camera.and.time.stamp.utils.location.GpsLocationProvider
 import kotlinx.coroutines.Dispatchers
@@ -250,6 +251,8 @@ class GpsVideoActivity : AppCompatActivity() {
         previewFrame = findViewById(R.id.gps_video_player_frame)
         cameraStampOverlay = StampOverlayView(this)
         previewStampOverlay = StampOverlayView(this)
+        cameraStampOverlay.setHorizontalMarginFraction(StampRenderer.VIDEO_SAFE_HORIZONTAL_MARGIN_FRACTION)
+        previewStampOverlay.setHorizontalMarginFraction(StampRenderer.VIDEO_SAFE_HORIZONTAL_MARGIN_FRACTION)
         (cameraContent as FrameLayout).addView(
             cameraStampOverlay,
             1,

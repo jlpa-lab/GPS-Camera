@@ -25,6 +25,9 @@ data class StampRenderData(
 
 /** Draws each template as dynamic vector/text content over the original photo. */
 object StampRenderer {
+    const val DEFAULT_HORIZONTAL_MARGIN_FRACTION = 0.032f
+    const val VIDEO_SAFE_HORIZONTAL_MARGIN_FRACTION = 0.08f
+
     private const val BLUE = 0xFF0D6BFF.toInt()
     private const val PANEL = 0xB317283C.toInt()
     private const val MAP_BG = 0xFFF1F5EF.toInt()
@@ -54,7 +57,14 @@ object StampRenderer {
         return result
     }
 
-    fun draw(canvas: Canvas, bounds: RectF, settings: StampCustomization, data: StampRenderData, map: Bitmap? = null) {
+    fun draw(
+        canvas: Canvas,
+        bounds: RectF,
+        settings: StampCustomization,
+        data: StampRenderData,
+        map: Bitmap? = null,
+        horizontalMarginFraction: Float = DEFAULT_HORIZONTAL_MARGIN_FRACTION
+    ) {
         val layout = layoutFor(settings.templateKey)
         val designHeight = designHeightFor(layout)
         // Keep the export proportional to the preview even when the source is
@@ -62,7 +72,7 @@ object StampRenderer {
         // scaling made the taller templates grow until their text and map
         // content were visually larger than the media frame.
         val scale = minOf(
-            bounds.width() / 376f,
+            bounds.width() * (1f - 2f * horizontalMarginFraction) / 352f,
             bounds.height() * MAX_PANEL_HEIGHT_FRACTION / designHeight
         ).coerceAtLeast(0.75f)
         val address = displayAddress(settings, data.address)
@@ -71,7 +81,7 @@ object StampRenderer {
         val date = if (settings.showDateTime) data.capturedAtText?.takeIf { it.isNotBlank() }
             ?: formatDate(data.capturedAt, settings.dateFormat) else null
         val weather = data.weather?.takeIf { it.isNotBlank() }
-        val panel = panelBounds(bounds, settings.position, layout, scale)
+        val panel = panelBounds(bounds, settings.position, layout, scale, horizontalMarginFraction)
 
         canvas.drawRoundRect(panel, 12f * scale, 12f * scale, paint(settings.backgroundColor))
         templateBorder(canvas, panel, scale, settings.templateKey)
@@ -127,13 +137,19 @@ object StampRenderer {
         else -> 220f
     }
 
-    private fun panelBounds(bounds: RectF, position: TemplatePosition, layout: Int, scale: Float): RectF {
+    private fun panelBounds(
+        bounds: RectF,
+        position: TemplatePosition,
+        layout: Int,
+        scale: Float,
+        horizontalMarginFraction: Float
+    ): RectF {
         // Figma reference: a 352 x variable-height panel inside a 376 px
         // image, inset 12 px from both sides. The old renderer capped every
         // template at 0.28w, which made the lower rows collide or disappear
         // in the preview/export. Preserve the reference proportions per
         // layout and only clamp to the available media bounds.
-        val margin = bounds.width() * (12f / 376f)
+        val margin = bounds.width() * horizontalMarginFraction
         val designHeight = designHeightFor(layout)
         val cardHeight = minOf(
             bounds.height() * MAX_PANEL_HEIGHT_FRACTION,
@@ -155,10 +171,12 @@ object StampRenderer {
         val label = textPaint(Color.WHITE, 11f * s, false)
         if (co != null) {
             val lines = co.split(" · ")
+            val valWidth = p.width() * .27f
+            val valPaint = textPaint(Color.WHITE, 12f * s, true)
             c.drawText("Latitude", p.left + p.width() * .70f, p.top + p.height() * .20f, label)
-            c.drawText(lines.getOrNull(0) ?: co, p.left + p.width() * .70f, p.top + p.height() * .34f, textPaint(Color.WHITE, 12f * s, true))
+            c.drawText(ellipsize(lines.getOrNull(0) ?: co, valPaint, valWidth), p.left + p.width() * .70f, p.top + p.height() * .34f, valPaint)
             c.drawText("Longitude", p.left + p.width() * .70f, p.top + p.height() * .49f, label)
-            c.drawText(lines.getOrNull(1) ?: "", p.left + p.width() * .70f, p.top + p.height() * .63f, textPaint(Color.WHITE, 12f * s, true))
+            c.drawText(ellipsize(lines.getOrNull(1) ?: "", valPaint, valWidth), p.left + p.width() * .70f, p.top + p.height() * .63f, valPaint)
         }
         if (set.showWeather && w != null) drawWeather(c, RectF(p.left + pad, p.bottom - p.height() * .38f, p.left + p.width() * .23f, p.bottom - pad), w, s)
         if (d != null) drawDateLines(c, RectF(p.left + p.width() * .32f, p.bottom - p.height() * .38f, p.right - pad, p.bottom - pad), d, s)
@@ -178,7 +196,7 @@ object StampRenderer {
         drawAddressColor(c, a, inner.left + 8f * s, inner.top + inner.height() * .58f, inner.width() - 16f * s, s, 0xFFFFD34F.toInt(), TemplateAlignment.CENTER)
         drawCoordinates(c, co, RectF(inner.left + 8f * s, inner.bottom - inner.height() * .29f, inner.right - 8f * s, inner.bottom - inner.height() * .16f), s)
         val footer = listOfNotNull(w?.removePrefix("[NIGHT]")?.split('\n')?.firstOrNull(), d).joinToString(" · ")
-        if (footer.isNotBlank()) drawCenteredText(c, footer, inner.centerX(), inner.bottom - 9f * s, s, Color.WHITE)
+        if (footer.isNotBlank()) drawCenteredText(c, footer, inner.centerX(), inner.bottom - 9f * s, s, Color.WHITE, inner.width() - 16f * s)
     }
 
     private fun drawSideMap(c: Canvas, p: RectF, s: Float, set: StampCustomization, a: List<String>, co: String?, d: String?, w: String?, map: Bitmap?) {
@@ -268,8 +286,10 @@ object StampRenderer {
         if (parts.size > 1) c.drawText(ellipsize(parts.drop(1).joinToString(" · "), detail, 170f * s), x, baseline + 17f * s, detail)
     }
 
-    private fun drawCenteredText(c: Canvas, value: String, x: Float, baseline: Float, s: Float, color: Int) {
-        c.drawText(value, x, baseline, textPaint(color, 11f * s, false).apply { textAlign = Paint.Align.CENTER })
+    private fun drawCenteredText(c: Canvas, value: String, x: Float, baseline: Float, s: Float, color: Int, maxWidth: Float = 0f) {
+        val paint = textPaint(color, 11f * s, false).apply { textAlign = Paint.Align.CENTER }
+        val textToDraw = if (maxWidth > 0f) ellipsize(value, paint, maxWidth) else value
+        c.drawText(textToDraw, x, baseline, paint)
     }
 
     private fun drawSmallText(c: Canvas, value: String, x: Float, baseline: Float, s: Float, color: Int) {

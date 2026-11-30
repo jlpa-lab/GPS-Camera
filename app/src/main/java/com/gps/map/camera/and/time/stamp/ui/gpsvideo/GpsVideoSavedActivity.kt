@@ -1,7 +1,6 @@
 package com.gps.map.camera.and.time.stamp.ui.gpsvideo
 
 import android.content.Intent
-import android.media.MediaMetadataRetriever
 import android.media.MediaPlayer
 import android.net.Uri
 import android.os.Bundle
@@ -84,14 +83,10 @@ class GpsVideoSavedActivity : AppCompatActivity() {
     }
 
     private fun setPlayerVideoSize(mediaPlayer: MediaPlayer) {
-        val rotation = runCatching {
-            MediaMetadataRetriever().use { retriever ->
-                retriever.setDataSource(this, savedVideoUri)
-                retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)
-                    ?.toIntOrNull() ?: 0
-            }
-        }.getOrDefault(0)
-        player.setVideoSize(mediaPlayer.videoWidth, mediaPlayer.videoHeight, rotation)
+        // VideoStampBurner rotates the camera frame into upright pixels and
+        // exports the MP4 with a zero rotation hint. Don't rotate the player
+        // view again, because that also turns the burned-in stamp card.
+        player.setVideoSize(mediaPlayer.videoWidth, mediaPlayer.videoHeight, 0)
     }
 
     private fun shareVideo() {

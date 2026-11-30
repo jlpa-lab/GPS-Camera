@@ -20,6 +20,7 @@ class StampOverlayView(context: Context) : View(context) {
         longitude = Double.NaN
     )
     private var mapBitmap: Bitmap? = null
+    private var horizontalMarginFraction = StampRenderer.DEFAULT_HORIZONTAL_MARGIN_FRACTION
 
     init {
         StampRenderer.configure(context)
@@ -44,6 +45,11 @@ class StampOverlayView(context: Context) : View(context) {
         invalidate()
     }
 
+    fun setHorizontalMarginFraction(value: Float) {
+        horizontalMarginFraction = value.coerceIn(0f, 0.25f)
+        invalidate()
+    }
+
     /** Sets the image used by the template's floating map/image slot. */
     fun setFloatingImageBitmap(value: Bitmap?) {
         mapBitmap = value
@@ -57,7 +63,8 @@ class StampOverlayView(context: Context) : View(context) {
             bounds = RectF(0f, 0f, width.toFloat(), height.toFloat()),
             settings = customization,
             data = renderData,
-            map = mapBitmap
+            map = mapBitmap,
+            horizontalMarginFraction = horizontalMarginFraction
         )
     }
 }
