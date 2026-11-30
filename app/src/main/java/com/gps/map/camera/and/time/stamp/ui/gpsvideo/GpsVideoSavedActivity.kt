@@ -91,14 +91,7 @@ class GpsVideoSavedActivity : AppCompatActivity() {
                     ?.toIntOrNull() ?: 0
             }
         }.getOrDefault(0)
-        val effectiveRotation = if (rotation % 180 != 0) {
-            rotation
-        } else if (mediaPlayer.videoWidth > mediaPlayer.videoHeight) {
-            90
-        } else {
-            0
-        }
-        player.setVideoSize(mediaPlayer.videoWidth, mediaPlayer.videoHeight, effectiveRotation)
+        player.setVideoSize(mediaPlayer.videoWidth, mediaPlayer.videoHeight, rotation)
     }
 
     private fun shareVideo() {

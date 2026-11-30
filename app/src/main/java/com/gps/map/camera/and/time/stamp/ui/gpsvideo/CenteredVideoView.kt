@@ -13,10 +13,6 @@ import kotlin.math.min
 /**
  * Texture-backed video player that keeps CameraX's portrait rotation visible
  * in the temporary preview as well as in the final saved-video screen.
- *
- * VideoView uses a SurfaceView, whose surface can ignore a view rotation on
- * some Samsung builds. TextureView is a normal transformable view, so the
- * landscape-coded CameraX frame can be rotated and centered reliably.
  */
 class CenteredVideoView @JvmOverloads constructor(
     context: Context,
@@ -95,12 +91,7 @@ class CenteredVideoView @JvmOverloads constructor(
         sourceWidth = width
         sourceHeight = height
         sourceRotation = ((rotation % 360) + 360) % 360
-        this.rotation = when (sourceRotation) {
-            90 -> 90f
-            180 -> 180f
-            270 -> -90f
-            else -> 0f
-        }
+        this.rotation = 0f
         requestLayout()
     }
 
@@ -118,11 +109,9 @@ class CenteredVideoView @JvmOverloads constructor(
                 availableWidth.toFloat() / displayedWidth,
                 availableHeight.toFloat() / displayedHeight
             )
-            // Keep the layout box in the unrotated orientation. The normal
-            // View transform then swaps it into the correct portrait bounds.
             setMeasuredDimension(
-                (videoWidth * scale).toInt(),
-                (videoHeight * scale).toInt()
+                (displayedWidth * scale).toInt(),
+                (displayedHeight * scale).toInt()
             )
         } else {
             super.onMeasure(widthMeasureSpec, heightMeasureSpec)

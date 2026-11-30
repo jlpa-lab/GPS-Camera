@@ -621,16 +621,7 @@ class GpsVideoActivity : AppCompatActivity() {
                     ?.toIntOrNull() ?: 0
             }
         }.getOrDefault(0)
-        val effectiveRotation = if (rotation % 180 != 0) {
-            rotation
-        } else if (mediaPlayer.videoWidth > mediaPlayer.videoHeight) {
-            // Some CameraX devices expose the raw temporary file without the
-            // rotation tag even though the capture was made in portrait.
-            90
-        } else {
-            0
-        }
-        player.setVideoSize(mediaPlayer.videoWidth, mediaPlayer.videoHeight, effectiveRotation)
+        player.setVideoSize(mediaPlayer.videoWidth, mediaPlayer.videoHeight, rotation)
     }
 
     private fun toggleSound() {
@@ -697,10 +688,19 @@ class GpsVideoActivity : AppCompatActivity() {
 
     private fun copyToGallery(file: File): Uri? {
         if (!hasEnoughStorage(20L * 1024L * 1024L)) return null
+        val rotation = runCatching {
+            MediaMetadataRetriever().use { retriever ->
+                retriever.setDataSource(file.absolutePath)
+                retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)
+                    ?.toIntOrNull() ?: 0
+            }
+        }.getOrDefault(0)
+
         val values = ContentValues().apply {
             put(MediaStore.Video.Media.DISPLAY_NAME, "GPS_Video_${System.currentTimeMillis()}.mp4")
             put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+                put(MediaStore.Video.Media.ORIENTATION, rotation)
                 put(MediaStore.Video.Media.RELATIVE_PATH, "${Environment.DIRECTORY_MOVIES}/GPS Video")
                 put(MediaStore.Video.Media.IS_PENDING, 1)
             }

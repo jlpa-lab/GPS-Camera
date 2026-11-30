@@ -3,6 +3,7 @@ package com.gps.map.camera.and.time.stamp.ui.gpsvideo
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.RectF
+import android.graphics.SurfaceTexture
 import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
@@ -12,12 +13,15 @@ import android.opengl.EGLExt
 import android.opengl.GLES11Ext
 import android.opengl.GLES20
 import android.opengl.GLUtils
-import android.graphics.SurfaceTexture
+import android.opengl.Matrix
 import android.view.Surface
 import com.gps.map.camera.and.time.stamp.ui.stamptemplate.StampCustomization
 import com.gps.map.camera.and.time.stamp.ui.stamptemplate.StampRenderData
 import com.gps.map.camera.and.time.stamp.ui.stamptemplate.StampRenderer
 import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import kotlin.math.abs
 
 data class VideoStampData(
     val place: String,
@@ -46,13 +50,14 @@ object VideoStampBurner {
             val videoFormat = extractor.getTrackFormat(videoTrack)
             val width = videoFormat.getInteger(MediaFormat.KEY_WIDTH)
             val height = videoFormat.getInteger(MediaFormat.KEY_HEIGHT)
-            val rotation = videoFormat.getInteger(MediaFormat.KEY_ROTATION, 0)
-                .let { ((it % 360) + 360) % 360 }
-            // CameraX may store a portrait capture as a landscape-coded frame
-            // plus a 90/270 degree track hint. Export a physically portrait
-            // stream so the saved file has the right shape in every player.
+            val rotation = (if (videoFormat.containsKey(MediaFormat.KEY_ROTATION)) {
+                videoFormat.getInteger(MediaFormat.KEY_ROTATION)
+            } else 0).let { ((it % 360) + 360) % 360 }
+
+            // Export physically upright portrait stream (1080x1920)
             val outputWidth = if (rotation % 180 != 0) height else width
             val outputHeight = if (rotation % 180 != 0) width else height
+
             val frameRate = if (videoFormat.containsKey(MediaFormat.KEY_FRAME_RATE)) {
                 videoFormat.getInteger(MediaFormat.KEY_FRAME_RATE)
             } else 30
@@ -70,7 +75,7 @@ object VideoStampBurner {
                 outputHeight
             ).apply {
                 setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfoSurface.COLOR_FORMAT_SURFACE)
-                setInteger(MediaFormat.KEY_BIT_RATE, width * height * 4)
+                setInteger(MediaFormat.KEY_BIT_RATE, outputWidth * outputHeight * 4)
                 setInteger(MediaFormat.KEY_FRAME_RATE, frameRate)
                 setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
             }
@@ -84,7 +89,13 @@ object VideoStampBurner {
             decoder.configure(videoFormat, renderer.decoderSurface, null, 0)
             decoder.start()
             extractor.selectTrack(videoTrack)
-            muxer = MediaMuxer(output.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+
+            // Video stream is rendered in portrait geometry (outputWidth x outputHeight).
+            // Set orientation hint to 0 so players don't apply double rotation.
+            muxer = MediaMuxer(output.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4).apply {
+                setOrientationHint(0)
+            }
+
             var videoMuxerTrack = -1
             var audioMuxerTrack = -1
             var muxerStarted = false
@@ -116,7 +127,9 @@ object VideoStampBurner {
                     info.offset = 0
                     info.size = sampleSize
                     info.presentationTimeUs = sampleTime
-                    info.flags = audio.sampleFlags
+                    info.flags = if ((audio.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC) != 0) {
+                        MediaCodec.BUFFER_FLAG_KEY_FRAME
+                    } else 0
                     buffer.limit(sampleSize)
                     muxer!!.writeSampleData(audioMuxerTrack, buffer, info)
                     audio.advance()
@@ -227,8 +240,15 @@ object VideoStampBurner {
         return null
     }
 
-    private fun createStamp(width: Int, height: Int, data: VideoStampData, presentationTimeUs: Long): Bitmap {
+    private fun createStamp(
+        width: Int,
+        height: Int,
+        data: VideoStampData,
+        presentationTimeUs: Long
+    ): Bitmap {
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+
         val renderData = StampRenderData(
             address = data.place,
             latitude = data.latitude ?: Double.NaN,
@@ -237,7 +257,7 @@ object VideoStampBurner {
             weather = data.weather
         )
         StampRenderer.draw(
-            canvas = Canvas(bitmap),
+            canvas = canvas,
             bounds = RectF(0f, 0f, width.toFloat(), height.toFloat()),
             settings = data.customization,
             data = renderData
@@ -270,7 +290,7 @@ object VideoStampBurner {
         private val width: Int,
         private val height: Int,
         encoderSurface: Surface,
-        rotation: Int
+        private val rotation: Int
     ) {
         private val display = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY)
         private val context: android.opengl.EGLContext
@@ -279,12 +299,14 @@ object VideoStampBurner {
         private val overlayTexture: Int
         private val surfaceTexture: SurfaceTexture
         val decoderSurface: Surface
-        private val externalTexCoords = when (((rotation % 360) + 360) % 360) {
-            90 -> ROTATE_90_TEX
-            180 -> ROTATE_180_TEX
-            270 -> ROTATE_270_TEX
-            else -> FULL_TEX
+
+        private val rotationMatrix = FloatArray(16).apply {
+            Matrix.setIdentityM(this, 0)
+            if (rotation != 0) {
+                Matrix.rotateM(this, 0, -rotation.toFloat(), 0f, 0f, 1f)
+            }
         }
+
         private var frameAvailable = false
         private val frameLock = Object()
         private var currentOverlay: Bitmap? = null
@@ -354,14 +376,29 @@ object VideoStampBurner {
             GLES20.glUseProgram(externalProgram)
             val position = GLES20.glGetAttribLocation(externalProgram, "aPosition")
             val texture = GLES20.glGetAttribLocation(externalProgram, "aTexCoord")
-            val matrix = GLES20.glGetUniformLocation(externalProgram, "uTexMatrix")
+            val matrixLoc = GLES20.glGetUniformLocation(externalProgram, "uTexMatrix")
+            val rotLoc = GLES20.glGetUniformLocation(externalProgram, "uRotationMatrix")
+
             GLES20.glEnableVertexAttribArray(position)
             GLES20.glEnableVertexAttribArray(texture)
             GLES20.glVertexAttribPointer(position, 2, GLES20.GL_FLOAT, false, 0, FULL_QUAD)
-            GLES20.glVertexAttribPointer(texture, 2, GLES20.GL_FLOAT, false, 0, externalTexCoords)
+            GLES20.glVertexAttribPointer(texture, 2, GLES20.GL_FLOAT, false, 0, FULL_TEX)
+
             val transform = FloatArray(16)
             surfaceTexture.getTransformMatrix(transform)
-            GLES20.glUniformMatrix4fv(matrix, 1, false, transform, 0)
+
+            // Dynamically detect whether SurfaceTexture's uTexMatrix already contains rotation from hardware decoder
+            val hasHardwareDecoderRotation = abs(transform[1]) > 0.01f || abs(transform[4]) > 0.01f
+
+            val effectiveRotationMatrix = FloatArray(16)
+            Matrix.setIdentityM(effectiveRotationMatrix, 0)
+            if (!hasHardwareDecoderRotation && rotation != 0) {
+                Matrix.rotateM(effectiveRotationMatrix, 0, -rotation.toFloat(), 0f, 0f, 1f)
+            }
+
+            GLES20.glUniformMatrix4fv(rotLoc, 1, false, effectiveRotationMatrix, 0)
+            GLES20.glUniformMatrix4fv(matrixLoc, 1, false, transform, 0)
+
             GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
             GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, textureId)
             GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
@@ -378,7 +415,7 @@ object VideoStampBurner {
             GLES20.glEnableVertexAttribArray(position)
             GLES20.glEnableVertexAttribArray(texture)
             GLES20.glVertexAttribPointer(position, 2, GLES20.GL_FLOAT, false, 0, FULL_QUAD)
-            GLES20.glVertexAttribPointer(texture, 2, GLES20.GL_FLOAT, false, 0, FULL_TEX)
+            GLES20.glVertexAttribPointer(texture, 2, GLES20.GL_FLOAT, false, 0, OVERLAY_TEX)
             GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
             GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, overlayTexture)
             GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
@@ -428,27 +465,27 @@ object VideoStampBurner {
         }
 
         companion object {
-            private val FULL_QUAD = java.nio.ByteBuffer.allocateDirect(8 * 4).order(java.nio.ByteOrder.nativeOrder()).asFloatBuffer().apply {
-                put(floatArrayOf(-1f, -1f, 1f, -1f, -1f, 1f, 1f, 1f)).position(0)
-            }
-            private val FULL_TEX = java.nio.ByteBuffer.allocateDirect(8 * 4).order(java.nio.ByteOrder.nativeOrder()).asFloatBuffer().apply {
-                put(floatArrayOf(0f, 1f, 1f, 1f, 0f, 0f, 1f, 0f)).position(0)
-            }
-            private val ROTATE_90_TEX = java.nio.ByteBuffer.allocateDirect(8 * 4).order(java.nio.ByteOrder.nativeOrder()).asFloatBuffer().apply {
-                put(floatArrayOf(1f, 1f, 1f, 0f, 0f, 1f, 0f, 0f)).position(0)
-            }
-            private val ROTATE_180_TEX = java.nio.ByteBuffer.allocateDirect(8 * 4).order(java.nio.ByteOrder.nativeOrder()).asFloatBuffer().apply {
-                put(floatArrayOf(1f, 0f, 0f, 0f, 1f, 1f, 0f, 1f)).position(0)
-            }
-            private val ROTATE_270_TEX = java.nio.ByteBuffer.allocateDirect(8 * 4).order(java.nio.ByteOrder.nativeOrder()).asFloatBuffer().apply {
-                put(floatArrayOf(0f, 0f, 0f, 1f, 1f, 0f, 1f, 1f)).position(0)
-            }
+            private fun createFloatBuffer(array: FloatArray) =
+                ByteBuffer.allocateDirect(array.size * 4)
+                    .order(ByteOrder.nativeOrder())
+                    .asFloatBuffer()
+                    .apply { put(array).position(0) }
+
+            private val FULL_QUAD = createFloatBuffer(floatArrayOf(-1f, -1f, 1f, -1f, -1f, 1f, 1f, 1f))
+            private val FULL_TEX = createFloatBuffer(floatArrayOf(0f, 0f, 1f, 0f, 0f, 1f, 1f, 1f))
+            // Standard upright 2D bitmap texture coordinates (maps top-left to top-left, bottom to bottom)
+            private val OVERLAY_TEX = createFloatBuffer(floatArrayOf(0f, 1f, 1f, 1f, 0f, 0f, 1f, 0f))
+
             private const val EXTERNAL_VERTEX = """
                 attribute vec4 aPosition;
                 attribute vec4 aTexCoord;
                 uniform mat4 uTexMatrix;
+                uniform mat4 uRotationMatrix;
                 varying vec2 vTexCoord;
-                void main() { gl_Position = aPosition; vTexCoord = (uTexMatrix * aTexCoord).xy; }
+                void main() { 
+                    gl_Position = uRotationMatrix * aPosition;
+                    vTexCoord = (uTexMatrix * aTexCoord).xy; 
+                }
             """
             private const val EXTERNAL_FRAGMENT = """
                 #extension GL_OES_EGL_image_external : require
