@@ -9,28 +9,28 @@ import com.gps.map.camera.and.time.stamp.ui.settings.AppearanceOption
 object ThemeManager {
     fun apply(context: Context, appearance: AppearanceOption) {
         AppSharedPreferencesApp(context.applicationContext).appearanceMode = appearance.key
-        val mode = when (appearance) {
-            AppearanceOption.SYSTEM -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
-            AppearanceOption.LIGHT -> AppCompatDelegate.MODE_NIGHT_NO
-            AppearanceOption.DARK -> AppCompatDelegate.MODE_NIGHT_YES
-        }
-        AppCompatDelegate.setDefaultNightMode(mode)
+        applyNightMode(appearance)
     }
 
     fun initialize(context: Context) {
         val preferences = AppSharedPreferencesApp(context.applicationContext)
-        // Only the dark theme is currently supported. Normalize older saved
-        // System/Light selections so the Settings screen and the actual app
-        // theme stay consistent.
-        val appearance = AppearanceOption.DARK
+        // Restore the user's saved choice before the first activity creates
+        // its views. Invalid/legacy values safely fall back to Dark.
+        val appearance = AppearanceOption.fromKey(preferences.appearanceMode)
         if (preferences.appearanceMode != appearance.key) {
             preferences.appearanceMode = appearance.key
         }
+        applyNightMode(appearance)
+    }
+
+    private fun applyNightMode(appearance: AppearanceOption) {
         val mode = when (appearance) {
             AppearanceOption.SYSTEM -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
             AppearanceOption.LIGHT -> AppCompatDelegate.MODE_NIGHT_NO
             AppearanceOption.DARK -> AppCompatDelegate.MODE_NIGHT_YES
         }
-        AppCompatDelegate.setDefaultNightMode(mode)
+        if (AppCompatDelegate.getDefaultNightMode() != mode) {
+            AppCompatDelegate.setDefaultNightMode(mode)
+        }
     }
 }

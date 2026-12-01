@@ -460,7 +460,7 @@
             android:id="@+id/route_plan_loading"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:background="#660A111B"
+            android:background="@color/camera_overlay_surface"
             android:clickable="true"
             android:focusable="true"
             android:gravity="center"

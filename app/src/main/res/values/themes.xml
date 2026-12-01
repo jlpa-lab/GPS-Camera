@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools">
 
-    <style name="Theme.MyApplication" parent="android:Theme.Material.Light.NoActionBar" />
+    <style name="Theme.MyApplication" parent="Theme.MaterialComponents.DayNight.NoActionBar" />
 
     <style name="UninstallReasonOption" parent="android:style/Widget.CompoundButton.RadioButton">
         <item name="android:layout_width">match_parent</item>
@@ -12,7 +12,7 @@
         <item name="android:textSize">13sp</item>
     </style>
 
-    <style name="Theme.Main" parent="Theme.MaterialComponents.Light.NoActionBar">
+    <style name="Theme.Main" parent="Theme.MaterialComponents.DayNight.NoActionBar">
         <!-- Primary brand color -->
         <item name="colorPrimary">@color/purple_500</item>
         <item name="colorPrimaryVariant">@color/purple_700</item>
@@ -24,7 +24,7 @@
         <item name="colorSecondaryVariant">@color/teal_700</item>
         <item name="colorOnSecondary">@color/white</item>
         <!-- Window background -->
-        <item name="android:windowBackground">#F4F4F4</item>
+        <item name="android:windowBackground">@color/screen_background</item>
         <!-- Enable translucent status for edge-to-edge -->
         <item name="android:windowTranslucentStatus">true</item>
         <item name="android:windowTranslucentNavigation">true</item>
@@ -41,8 +41,8 @@
     <style name="Theme.Home" parent="Theme.Main">
         <item name="android:windowBackground">@drawable/bg_gradient</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
-        <item name="android:windowLightStatusBar">false</item>
-        <item name="android:windowLightNavigationBar" tools:targetApi="27">false</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar" tools:targetApi="27">true</item>
         <item name="android:navigationBarColor">@color/home_navigation</item>
     </style>
 
@@ -55,16 +55,16 @@
         <item name="android:windowActionModeOverlay">true</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
-        <item name="android:windowLightStatusBar">false</item>
-        <item name="android:windowLightNavigationBar" tools:targetApi="27">false</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar" tools:targetApi="27">true</item>
     </style>
 
     <style name="Theme.EarthView" parent="Theme.Main">
         <item name="android:windowBackground">@color/screen_background</item>
         <item name="android:statusBarColor">@color/screen_background</item>
-        <item name="android:navigationBarColor">@color/black</item>
-        <item name="android:windowLightStatusBar">false</item>
-        <item name="android:windowLightNavigationBar" tools:targetApi="27">false</item>
+        <item name="android:navigationBarColor">@color/screen_background</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar" tools:targetApi="27">true</item>
     </style>
 
     <style name="Theme.MapView" parent="Theme.EarthView">
@@ -73,7 +73,7 @@
     </style>
 
     <style name="Theme.Splash" parent="Theme.Main">
-        <item name="android:windowBackground">@color/white</item>
+        <item name="android:windowBackground">@color/screen_background</item>
         <item name="android:windowNoTitle">true</item>
         <item name="android:windowFullscreen">false</item>
         <item name="android:windowContentOverlay">@null</item>
@@ -85,7 +85,7 @@
         <item name="android:layout_height">match_parent</item>
         <item name="android:layout_weight">1</item>
         <item name="android:gravity">center</item>
-        <item name="android:textColor">@color/white</item>
+        <item name="android:textColor">@color/stamp_editor_tab_text</item>
         <item name="android:textSize">11sp</item>
         <item name="android:lineSpacingExtra">2dp</item>
     </style>
@@ -508,13 +508,13 @@
     </style>
 
     <style name="CameraScreenTitle">
-        <item name="android:textColor">@android:color/white</item>
+        <item name="android:textColor">@color/camera_screen_text</item>
         <item name="android:textSize">20sp</item>
         <item name="android:fontFamily">@font/poppins_bold</item>
     </style>
     <style name="CameraScreenBody">
         <item name="android:fontFamily">@font/poppins_regular</item>
-        <item name="android:textColor">@android:color/white</item>
+        <item name="android:textColor">@color/camera_screen_text</item>
     </style>
 
     <style name="ToolsListRow">
@@ -558,7 +558,7 @@
     <style name="ToolsListDivider">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">1dp</item>
-        <item name="android:background">#2A4053</item>
+        <item name="android:background">@color/divider_color</item>
     </style>
 
     <style name="LiveVideoTab">
@@ -591,7 +591,7 @@
         <item name="android:layout_height">wrap_content</item>
         <item name="android:layout_marginStart">6dp</item>
         <item name="android:fontFamily">@font/poppins_semibold</item>
-        <item name="android:textColor">@color/white</item>
+        <item name="android:textColor">@color/primary_text_color</item>
         <item name="android:textSize">13sp</item>
         <item name="android:singleLine">true</item>
         <item name="android:maxLines">1</item>
@@ -600,7 +600,7 @@
     <style name="Theme.LiveCameraFullscreen" parent="Theme.EarthView">
         <item name="android:windowFullscreen">true</item>
         <item name="android:windowActionModeOverlay">true</item>
-        <item name="android:navigationBarColor">@android:color/black</item>
-        <item name="android:windowLightNavigationBar" tools:targetApi="27">false</item>
+        <item name="android:navigationBarColor">@color/screen_background</item>
+        <item name="android:windowLightNavigationBar" tools:targetApi="27">true</item>
     </style>
 </resources>

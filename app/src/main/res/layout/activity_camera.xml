@@ -108,7 +108,7 @@
         android:layout_marginStart="20dp"
         android:layout_marginEnd="20dp"
         android:layout_marginBottom="156dp"
-        android:background="#CC071522"
+        android:background="@color/camera_overlay_surface"
         android:fontFamily="@font/poppins_regular"
         android:padding="12dp"
         android:text="@string/location_waiting"

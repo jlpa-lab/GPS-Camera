@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
     android:shape="oval">
-    <solid android:color="#244563" />
+    <solid android:color="@color/permission_icon_background" />
     <stroke
         android:width="1dp"
-        android:color="#41698E" />
+        android:color="@color/permission_icon_border" />
 </shape>

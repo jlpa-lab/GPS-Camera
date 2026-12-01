@@ -71,7 +71,7 @@
                     android:layout_height="15dp"
                     android:contentDescription="@string/widget_live_gps"
                     android:src="@drawable/ic_tool_location"
-                    app:tint="#86E8D4" />
+                    app:tint="@color/widget_live_accent" />
 
                 <TextView
                     android:layout_width="wrap_content"
@@ -124,7 +124,7 @@
                     android:layout_gravity="center_vertical|end"
                     android:contentDescription="@string/widget_my_location"
                     android:src="@drawable/ic_arrow_right"
-                    app:tint="#A9CCFF" />
+                    app:tint="@color/icon_primary" />
             </FrameLayout>
         </FrameLayout>
     </LinearLayout>
@@ -178,7 +178,7 @@
                         android:layout_gravity="center_vertical|end"
                         android:contentDescription="@string/widget_world_view"
                         android:src="@drawable/ic_arrow_right"
-                        app:tint="#A9CCFF" />
+                        app:tint="@color/icon_primary" />
                 </FrameLayout>
             </LinearLayout>
 
@@ -224,7 +224,7 @@
                         android:layout_gravity="center_vertical|end"
                         android:contentDescription="@string/widget_trending_view"
                         android:src="@drawable/ic_arrow_right"
-                        app:tint="#A9CCFF" />
+                    app:tint="@color/icon_primary" />
                 </FrameLayout>
             </LinearLayout>
         </LinearLayout>

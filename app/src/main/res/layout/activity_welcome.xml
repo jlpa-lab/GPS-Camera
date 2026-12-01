@@ -48,7 +48,7 @@
             android:fontFamily="@font/poppins_semibold"
             android:includeFontPadding="false"
             android:text="@string/welcome_back_title"
-            android:textColor="@color/primary_text_color"
+            android:textColor="@color/white"
             android:textSize="28sp" />
 
         <TextView
@@ -61,7 +61,7 @@
         android:lineSpacingMultiplier="1.45"
             android:alpha="0.6"
         android:text="@string/welcome_back_description"
-        android:textColor="@color/primary_text_color"
+        android:textColor="@color/white"
         android:textSize="15sp" />
     </LinearLayout>
 

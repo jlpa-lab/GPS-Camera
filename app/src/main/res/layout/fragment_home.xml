@@ -29,7 +29,7 @@
             android:fontFamily="@font/poppins_bold"
             android:includeFontPadding="false"
             android:text="@string/home_title"
-            android:textColor="#F6F7FF"
+            android:textColor="@color/primary_text_color"
             android:textSize="24sp" />
 
         <FrameLayout
@@ -164,7 +164,7 @@
             android:fontFamily="@font/poppins_semibold"
             android:includeFontPadding="false"
             android:text="@string/home_explore"
-            android:textColor="#F6F7FF"
+            android:textColor="@color/primary_text_color"
             android:textSize="16sp" />
 
         <LinearLayout

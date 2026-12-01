@@ -53,12 +53,13 @@
             android:layout_height="wrap_content"
             android:layout_marginStart="10dp"
             android:contentDescription="@null"
-            android:src="@drawable/ic_fwd_chevron" />
+            android:src="@drawable/ic_fwd_chevron"
+            app:tint="@color/icon_primary" />
     </LinearLayout>
 
     <View
         android:id="@+id/settings_row_divider"
         android:layout_width="match_parent"
         android:layout_height="1dp"
-        android:background="#26394D" />
+        android:background="@color/dialog_surface_border" />
 </LinearLayout>

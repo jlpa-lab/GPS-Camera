@@ -10,7 +10,7 @@
     <androidx.constraintlayout.widget.ConstraintLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:background="@color/white">
+        android:background="@color/on_boarding_background">
 
         <com.gps.map.camera.and.time.stamp.TopCropImageView
             android:id="@+id/ivBackground"
@@ -73,7 +73,7 @@
             android:gravity="center"
             android:includeFontPadding="false"
             android:paddingHorizontal="34dp"
-            android:textColor="#0A0A0A"
+            android:textColor="@color/primary_text_color"
             android:textSize="16sp"
             tools:text="Your Screen, Always Ready" />
 
@@ -86,7 +86,7 @@
             android:gravity="center"
             android:includeFontPadding="false"
             android:paddingHorizontal="34dp"
-            android:textColor="#4F5765"
+            android:textColor="@color/secondary_text_color"
             android:textSize="14sp"
             tools:text="Quickly check time, date, and notifications while your phone is idle." />
 
@@ -104,7 +104,7 @@
             android:paddingVertical="8dp"
             android:text="@string/next"
             android:textAllCaps="true"
-            android:textColor="#08A331"
+            android:textColor="@color/app_color_text"
             android:textSize="14sp"
             app:layout_constraintBottom_toBottomOf="@+id/llIndicatorContainer"
             app:layout_constraintEnd_toEndOf="parent"

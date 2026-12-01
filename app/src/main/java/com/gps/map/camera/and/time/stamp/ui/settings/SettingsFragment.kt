@@ -131,14 +131,13 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
         showChoiceDialog(
             title = getString(R.string.settings_choose_appearance),
             labels = options.map(::appearanceLabel),
-            selectedIndex = options.indexOf(AppearanceOption.DARK),
-            enabled = listOf(false, false, true)
+            selectedIndex = options.indexOf(state.appearance)
         ) { dialog, which ->
             val selected = options[which]
             state = state.copy(appearance = selected)
+            updateRows(requireView())
             dialog.dismiss()
             ThemeManager.apply(requireContext(), selected)
-            updateRows(requireView())
         }
     }
 
