@@ -15,6 +15,7 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.GridLayoutManager
@@ -30,6 +31,7 @@ import com.gps.map.camera.and.time.stamp.ui.stamptemplate.StampCustomizationStor
 import com.gps.map.camera.and.time.stamp.ui.stamptemplate.StampOverlayView
 import com.gps.map.camera.and.time.stamp.ui.stamptemplate.StampRenderData
 import com.gps.map.camera.and.time.stamp.utils.location.LocationDisabledDialog
+import androidx.swiperefreshlayout.widget.CircularProgressDrawable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -171,22 +173,31 @@ class PhotoGalleryActivity : AppCompatActivity() {
     private fun loadNextPage() {
         if (loadingPage || reachedEnd || !GalleryMediaAccess.hasGalleryPermissions(this)) return
         loadingPage = true
-        viewModel.setLoading(true)
+        val showLoading = loadedCaptures.isEmpty()
+        if (showLoading) viewModel.setLoading(true)
         lifecycleScope.launch {
-            val page = withContext(Dispatchers.IO) {
-                GalleryMediaRepository.queryCaptures(
-                    this@PhotoGalleryActivity,
-                    viewModel.uiState.value.filter,
-                    PAGE_SIZE,
-                    offset
-                )
+            try {
+                val page = withContext(Dispatchers.IO) {
+                    GalleryMediaRepository.queryCaptures(
+                        this@PhotoGalleryActivity,
+                        viewModel.uiState.value.filter,
+                        PAGE_SIZE,
+                        offset
+                    )
+                }
+                loadedCaptures = loadedCaptures + page
+                offset += page.size
+                reachedEnd = page.size < PAGE_SIZE
+                adapter.submitList(loadedCaptures)
+                viewModel.setCaptures(loadedCaptures)
+            } catch (_: Exception) {
+                // Finish the loading state even if a MediaStore provider fails.
+                adapter.submitList(loadedCaptures)
+                viewModel.setCaptures(loadedCaptures)
+            } finally {
+                loadingPage = false
+                if (showLoading && viewModel.uiState.value.loading) viewModel.setLoading(false)
             }
-            loadedCaptures = loadedCaptures + page
-            offset += page.size
-            reachedEnd = page.size < PAGE_SIZE
-            adapter.submitList(loadedCaptures)
-            viewModel.setCaptures(loadedCaptures)
-            loadingPage = false
         }
     }
 
@@ -202,7 +213,11 @@ class PhotoGalleryActivity : AppCompatActivity() {
     }
 
     private fun populateDetails(capture: GalleryCapture) {
-        Glide.with(binding.galleryDetailImage).load(capture.uri).centerCrop().into(binding.galleryDetailImage)
+        Glide.with(binding.galleryDetailImage)
+            .load(capture.uri)
+            .placeholder(imageLoadingDrawable())
+            .centerCrop()
+            .into(binding.galleryDetailImage)
         val isVideo = capture.type == GalleryCaptureType.VIDEO
         binding.galleryDetailPlay.visibility = if (isVideo) View.VISIBLE else View.GONE
         binding.galleryShare.text = getString(if (isVideo) R.string.gallery_share_video else R.string.gallery_share_photo)
@@ -350,7 +365,11 @@ class PhotoGalleryActivity : AppCompatActivity() {
         val selected = state.selectedUri?.let { uri -> state.captures.firstOrNull { it.uri == uri } }
         if (selected != null && state.screen != GalleryScreen.CAPTURES && state.screen != GalleryScreen.EMPTY) {
             populateDetails(selected)
-            Glide.with(binding.galleryDeletePreview).load(selected.uri).centerCrop().into(binding.galleryDeletePreview)
+            Glide.with(binding.galleryDeletePreview)
+                .load(selected.uri)
+                .placeholder(imageLoadingDrawable())
+                .centerCrop()
+                .into(binding.galleryDeletePreview)
             binding.galleryDeleteTitle.text = getString(if (selected.type == GalleryCaptureType.VIDEO) R.string.gallery_delete_this_video else R.string.gallery_delete_this_photo)
             binding.galleryConfirmDelete.text = getString(if (selected.type == GalleryCaptureType.VIDEO) R.string.gallery_delete_video else R.string.gallery_delete_photo)
             binding.galleryKeep.text = getString(if (selected.type == GalleryCaptureType.VIDEO) R.string.gallery_keep_video else R.string.gallery_keep_photo)
@@ -364,6 +383,7 @@ class PhotoGalleryActivity : AppCompatActivity() {
         binding.galleryFilterPhotos.isSelected = state.filter == GalleryFilter.PHOTOS
         binding.galleryFilterVideos.isSelected = state.filter == GalleryFilter.VIDEOS
         binding.galleryGrid.visibility = if (state.loading || state.captures.isNotEmpty()) View.VISIBLE else View.GONE
+        binding.galleryLoadingState.visibility = if (state.loading && !state.permissionDenied) View.VISIBLE else View.GONE
         binding.galleryPermissionMessage.visibility = if (state.permissionDenied) View.VISIBLE else View.GONE
         binding.galleryPermissionButton.visibility = if (state.permissionDenied) View.VISIBLE else View.GONE
 
@@ -382,6 +402,14 @@ class PhotoGalleryActivity : AppCompatActivity() {
                 binding.galleryEmptyMessage.setText(R.string.gallery_no_captures_message)
             }
         }
+    }
+
+    private fun imageLoadingDrawable(): CircularProgressDrawable = CircularProgressDrawable(this).apply {
+        val density = resources.displayMetrics.density
+        strokeWidth = 2f * density
+        centerRadius = 10f * density
+        setColorSchemeColors(ContextCompat.getColor(this@PhotoGalleryActivity, R.color.home_accent))
+        start()
     }
 
     private fun formatDate(epochMillis: Long): String = SimpleDateFormat("dd MMM yyyy • HH:mm", Locale.getDefault()).format(Date(epochMillis))

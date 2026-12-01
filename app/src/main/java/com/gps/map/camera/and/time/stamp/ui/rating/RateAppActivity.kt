@@ -2,12 +2,14 @@ package com.gps.map.camera.and.time.stamp.ui.rating
 
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.net.Uri
 import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.Gravity
 import android.view.View
+import android.view.WindowManager
 import android.widget.*
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
@@ -44,8 +46,16 @@ class RateAppActivity : AppCompatActivity() {
             finish()
             return
         }
-        window.setBackgroundDrawableResource(android.R.color.transparent)
         setContentView(R.layout.activity_rate_app)
+        window.apply {
+            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            setDimAmount(0.55f)
+            setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
+            setGravity(Gravity.CENTER)
+            setWindowAnimations(0)
+        }
+        overridePendingTransition(0, 0)
         title = findViewById(R.id.rate_title);
         subtitle = findViewById(R.id.rate_subtitle)
         illustration = findViewById(R.id.rate_illustration);
@@ -56,16 +66,16 @@ class RateAppActivity : AppCompatActivity() {
         later = findViewById(R.id.rate_later)
         rate_feedback_container = findViewById(R.id.rate_feedback_container)
         findViewById<View>(R.id.rate_close).setOnClickListener {
-            RateAppManager.onRateDialogDismissed(); finish()
+            RateAppManager.onRateDialogDismissed(); closeRateDialog()
         }
         later.setOnClickListener {
             RateAppManager.onRateDialogDismissed()
-            finish()
+            closeRateDialog()
         }
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 RateAppManager.onRateDialogDismissed()
-                finish()
+                closeRateDialog()
             }
         })
         showStart()
@@ -193,6 +203,11 @@ class RateAppActivity : AppCompatActivity() {
                 reviewManager.launchReviewFlow(this, info).addOnCompleteListener { finish() }
             }.addOnFailureListener { finish() }
         }.onFailure { finish() }
+    }
+
+    private fun closeRateDialog() {
+        finish()
+        overridePendingTransition(0, 0)
     }
 
     private fun openPlayStore(id: String): Boolean {

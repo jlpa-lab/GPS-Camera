@@ -103,6 +103,7 @@ dependencies {
     implementation("androidx.fragment:fragment-ktx:${androidx_fragment_ktx_version}")
     implementation("androidx.viewpager2:viewpager2:1.1.0")
     implementation("androidx.recyclerview:recyclerview:1.3.2")
+    implementation("androidx.swiperefreshlayout:swiperefreshlayout:1.0.0")
     implementation("io.socket:socket.io-client:2.1.0")
     val moshiVersion = "1.15.2"
     kapt("com.squareup.moshi:moshi-kotlin-codegen:$moshiVersion")

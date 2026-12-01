@@ -557,7 +557,7 @@ class CameraActivity : AppCompatActivity() {
         camera.cameraControl.enableTorch(turnOn)
         flashButton.contentDescription = getString(if (turnOn) R.string.flash_on else R.string.flash_off)
         flashButton.imageTintList = android.content.res.ColorStateList.valueOf(
-            if (turnOn) Color.YELLOW else Color.WHITE
+            if (turnOn) Color.YELLOW else ContextCompat.getColor(this, R.color.camera_icon_tint)
         )
     }
 

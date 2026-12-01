@@ -129,6 +129,7 @@ class PhotoGridActivity : AppCompatActivity() {
     private fun showPermissionState() {
         binding.photoGridGallery.visibility = View.GONE
         binding.photoGridPermission.visibility = View.VISIBLE
+        binding.photoGridLoading.visibility = View.GONE
         binding.photoGridPermissionMessage.setText(
             if (shouldShowRequestPermissionRationale(GalleryMediaAccess.permission())) {
                 R.string.photo_grid_permission_message
@@ -165,16 +166,22 @@ class PhotoGridActivity : AppCompatActivity() {
     private fun loadNextPage() {
         if (loadingPage || reachedEnd || !GalleryMediaAccess.hasPermission(this)) return
         loadingPage = true
+        val showLoading = loadedPhotos.isEmpty()
+        if (showLoading) binding.photoGridLoading.visibility = View.VISIBLE
         lifecycleScope.launch {
-            val page = withContext(Dispatchers.IO) {
-                PhotoGridMediaAccess.queryPhotos(this@PhotoGridActivity, PAGE_SIZE, pageOffset)
+            try {
+                val page = withContext(Dispatchers.IO) {
+                    PhotoGridMediaAccess.queryPhotos(this@PhotoGridActivity, PAGE_SIZE, pageOffset)
+                }
+                loadedPhotos = loadedPhotos + page
+                pageOffset += page.size
+                reachedEnd = page.size < PAGE_SIZE
+                adapter.submitList(loadedPhotos)
+                adapter.setSelectedUris(viewModel.uiState.value.selectedUris)
+            } finally {
+                loadingPage = false
+                if (showLoading) binding.photoGridLoading.visibility = View.GONE
             }
-            loadedPhotos = loadedPhotos + page
-            pageOffset += page.size
-            reachedEnd = page.size < PAGE_SIZE
-            adapter.submitList(loadedPhotos)
-            adapter.setSelectedUris(viewModel.uiState.value.selectedUris)
-            loadingPage = false
         }
     }
 

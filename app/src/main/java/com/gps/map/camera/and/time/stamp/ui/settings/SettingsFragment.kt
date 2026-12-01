@@ -239,6 +239,7 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
                 RateAppManager.EntryPoint.SETTINGS.name
             )
         })
+        requireActivity().overridePendingTransition(0, 0)
     }
 
     private fun openPlayStore() {

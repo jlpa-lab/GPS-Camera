@@ -206,7 +206,8 @@
                         android:background="?android:attr/selectableItemBackgroundBorderless"
                         android:contentDescription="@string/gps_video_flip"
                         android:padding="8dp"
-                        android:src="@drawable/ic_flip_camera" />
+                        android:src="@drawable/ic_flip_camera"
+                        android:tint="@color/camera_icon_tint" />
                 </FrameLayout>
             </LinearLayout>
         </LinearLayout>

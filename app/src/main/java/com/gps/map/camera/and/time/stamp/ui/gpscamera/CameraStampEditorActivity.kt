@@ -36,6 +36,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.constraintlayout.widget.ConstraintLayout
+import androidx.core.content.ContextCompat
 import androidx.exifinterface.media.ExifInterface
 import com.gps.map.camera.and.time.stamp.R
 import com.gps.map.camera.and.time.stamp.pref.AppSharedPreferencesApp
@@ -865,7 +866,10 @@ class CameraStampEditorActivity : AppCompatActivity(), OnMapReadyCallback {
             R.id.editor_tab_location, R.id.editor_tab_photo).forEach { id ->
             val tab = findViewById<TextView>(id)
             tab.setTextColor(
-                if (id == selectedId) 0xFF67A2FF.toInt() else 0xFFAFBDCE.toInt()
+                ContextCompat.getColor(
+                    this,
+                    if (id == selectedId) R.color.home_accent else R.color.secondary_text_color
+                )
             )
             if (toolsCameraMode) {
                 // Tools GPS uses the three text actions as pickers. The old

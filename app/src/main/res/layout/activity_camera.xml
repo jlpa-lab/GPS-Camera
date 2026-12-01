@@ -97,7 +97,8 @@
             android:background="@android:color/transparent"
             android:contentDescription="@string/flash_off"
             android:padding="12dp"
-            android:src="@drawable/ic_camera_flash" />
+            android:src="@drawable/ic_camera_flash"
+            android:tint="@color/camera_icon_tint" />
     </LinearLayout>
 
     <TextView
@@ -232,7 +233,8 @@
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:contentDescription="@string/switch_camera"
                 android:padding="12dp"
-                android:src="@drawable/ic_camera_switch" />
+                android:src="@drawable/ic_camera_switch"
+                android:tint="@color/camera_icon_tint" />
         </FrameLayout>
     </LinearLayout>
 </FrameLayout>

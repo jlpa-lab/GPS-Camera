@@ -2,11 +2,14 @@ package com.gps.map.camera.and.time.stamp.ui.gallery
 
 import android.view.LayoutInflater
 import android.view.ViewGroup
+import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.bumptech.glide.Glide
+import com.gps.map.camera.and.time.stamp.R
 import com.gps.map.camera.and.time.stamp.databinding.ItemGalleryCaptureBinding
+import androidx.swiperefreshlayout.widget.CircularProgressDrawable
 
 class GalleryCaptureAdapter(
     private val onClick: (GalleryCapture) -> Unit
@@ -22,8 +25,15 @@ class GalleryCaptureAdapter(
         private val binding: ItemGalleryCaptureBinding
     ) : RecyclerView.ViewHolder(binding.root) {
         fun bind(capture: GalleryCapture) {
+            val loading = CircularProgressDrawable(binding.root.context).apply {
+                strokeWidth = 2f * binding.root.resources.displayMetrics.density
+                centerRadius = 10f * binding.root.resources.displayMetrics.density
+                setColorSchemeColors(ContextCompat.getColor(binding.root.context, R.color.home_accent))
+                start()
+            }
             Glide.with(binding.captureImage)
                 .load(capture.uri)
+                .placeholder(loading)
                 .centerCrop()
                 .into(binding.captureImage)
             val isVideo = capture.type == GalleryCaptureType.VIDEO

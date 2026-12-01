@@ -74,4 +74,10 @@
     <color name="press_overlay">#14000000</color>
     <color name="shimmer_container">#F0F5FA</color>
     <color name="shimmer_placeholder">#D4E1EE</color>
+    <color name="camera_icon_tint">#2D5E98</color>
+    <color name="camera_capture_outer">#2D70C7</color>
+    <color name="camera_capture_inner">#DCEBFA</color>
+    <color name="editor_icon_tile">#DCEBFA</color>
+    <color name="editor_icon_selected_tile">#C9E1FF</color>
+    <color name="editor_icon">#3D6EAA</color>
 </resources>
