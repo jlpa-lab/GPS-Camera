@@ -117,6 +117,7 @@
     <string name="widget_discover_places">Discover places</string>
     <string name="widget_trending_view">Trending View</string>
     <string name="widget_trending_view_description">Find popular places to explore</string>
+    <string name="widget_add_unavailable">This device cannot show the Add Widget dialog.</string>
     <string name="settings_coming_soon_description">App preferences and account settings will be available here.</string>
     <string name="settings_title">Settings</string>
     <string name="settings_appearance">Appearance</string>

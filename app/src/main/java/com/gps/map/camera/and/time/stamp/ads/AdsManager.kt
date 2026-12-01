@@ -32,6 +32,7 @@ import timber.log.Timber
 object AdsManager {
 
     private const val WELCOME_AD_SHOW_FALLBACK_TIMEOUT_MS = 2_500L
+    private const val NATIVE_AD_SHIMMER_TIMEOUT_MS = 58_000L
 
     val nativeLanguageAdLive = MutableLiveData<ApNativeAd?>()
     val nativeLanguageClickAdLive = MutableLiveData<ApNativeAd?>()
@@ -160,10 +161,23 @@ object AdsManager {
         }
 
         AdAnalytics.requested(config.key, "native", config.id)
+        val timeoutHandler = Handler(Looper.getMainLooper())
+        lateinit var timeoutRunnable: Runnable
+        timeoutRunnable = Runnable {
+            // Some mediation paths never report a terminal callback. Do not
+            // leave the screen's shimmer running forever in that case.
+            if (liveData.value == null) {
+                AdAnalytics.failedToLoad(config.key, "native", "timeout", config.id)
+                loadingLive?.postValue(false)
+                liveData.postValue(null)
+            }
+        }
+        timeoutHandler.postDelayed(timeoutRunnable, NATIVE_AD_SHIMMER_TIMEOUT_MS)
         ERainAd.getInstance()
             .loadNativeAdResultCallback(activity, config.id, layoutRes, object : AdCallback() {
                 override fun onNativeAdLoaded(nativeAd: ApNativeAd) {
                     super.onNativeAdLoaded(nativeAd)
+                    timeoutHandler.removeCallbacks(timeoutRunnable)
                     adConfigMap[nativeAd] = config
                     nativeAd.admobNativeAd?.setOnPaidEventListener { value ->
                         AdAnalytics.revenuePaid(config.key, "native", value, config.id)
@@ -175,6 +189,7 @@ object AdsManager {
 
                 override fun onAdFailedToLoad(adError: LoadAdError?) {
                     super.onAdFailedToLoad(adError)
+                    timeoutHandler.removeCallbacks(timeoutRunnable)
                     AdAnalytics.failedToLoad(config.key, "native", adError?.message, config.id)
                     liveData.postValue(null)
                     loadingLive?.postValue(false)

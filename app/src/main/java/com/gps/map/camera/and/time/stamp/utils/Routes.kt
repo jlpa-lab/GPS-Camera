@@ -24,6 +24,7 @@ import com.gps.map.camera.and.time.stamp.utils.location.LocationDisabledDialog
 import com.gps.map.camera.and.time.stamp.ui.splash.SplashActivity
 import com.gps.map.camera.and.time.stamp.ui.uninstall.ConfirmUninstallActivity
 import com.gps.map.camera.and.time.stamp.ui.welcome.WelcomeActivity
+import com.gps.map.camera.and.time.stamp.widget.WidgetFlow
 import kotlin.jvm.java
 
 object Routes {
@@ -40,6 +41,15 @@ object Routes {
     fun startLanguageActivity(fromActivity: Activity, bundle: Bundle?) = fromActivity.launch(
         LanguageActivity::class.java, bundle)
     fun startSplashActivity(fromActivity: Activity) = fromActivity.launch(SplashActivity::class.java)
+    fun startWidgetFlowActivity(fromActivity: Activity, widgetType: String) {
+        fromActivity.launch(
+            SplashActivity::class.java,
+            Bundle().apply {
+                putString(WidgetFlow.EXTRA_WIDGET_TYPE, widgetType)
+                putBoolean(WidgetFlow.EXTRA_FROM_DEVICE_WIDGET, false)
+            }
+        )
+    }
     fun startConfirmUninstallActivity(fromActivity: Activity) = fromActivity.launch(
         ConfirmUninstallActivity::class.java)
     fun startWelcomeActivity(fromActivity: Activity) = fromActivity.launch(WelcomeActivity::class.java)

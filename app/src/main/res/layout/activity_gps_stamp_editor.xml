@@ -210,6 +210,7 @@
         android:layout_marginBottom="32dp"
         android:background="@drawable/bg_preview_photo_card"
         android:clipToOutline="true"
+        android:elevation="8dp"
         android:visibility="gone"
         app:layout_constraintBottom_toBottomOf="@id/editor_media_frame"
         app:layout_constraintEnd_toEndOf="@id/editor_media_frame">

@@ -219,6 +219,7 @@
         android:id="@+id/editor_map_card"
         android:layout_width="84dp"
         android:layout_height="100dp"
+        android:elevation="8dp"
         android:visibility="gone"
         tools:ignore="MissingConstraints">
 

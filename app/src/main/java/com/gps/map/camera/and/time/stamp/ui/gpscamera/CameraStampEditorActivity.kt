@@ -74,6 +74,8 @@ import java.util.concurrent.atomic.AtomicBoolean
 class CameraStampEditorActivity : AppCompatActivity(), OnMapReadyCallback {
     companion object {
         private const val LOG_TAG = "GpsCameraEditor"
+        // Keep the default floating map close to the stamp without touching it.
+        private const val DEFAULT_MAP_GAP_DP = 6
         private val POSITION_LABELS = arrayOf("Top", "Middle", "Bottom")
         private val POSITION_GRAVITIES = intArrayOf(
             Gravity.BOTTOM or Gravity.START,
@@ -114,6 +116,7 @@ class CameraStampEditorActivity : AppCompatActivity(), OnMapReadyCallback {
     private var photoOffsetY = 0f
     private var mapCardBoundsFraction: RectF? = null
     private var mapCardVisibleForExport = false
+    private var defaultMapPositionApplied = false
     private var locationPillBoundsFraction: RectF? = null
     private var locationPillVisible = false
     private var locationPillText = ""
@@ -205,6 +208,7 @@ class CameraStampEditorActivity : AppCompatActivity(), OnMapReadyCallback {
         stampPanel.visibility = View.GONE
         mapCardVisible = true
         updateStandaloneMapVisibility()
+        mediaFrame.post { positionDefaultFloatingMap() }
 
         dateText.text = capturedAt
         val coordinateLabel = if (latitude.isNaN() || longitude.isNaN()) {
@@ -819,8 +823,41 @@ class CameraStampEditorActivity : AppCompatActivity(), OnMapReadyCallback {
         // refreshTemplateOverlay suppresses that small template slot.
         mapCard.visibility = View.VISIBLE
         mapCard.alpha = if (showStandaloneMap) 1f else 0f
+        mapCard.elevation = dp(8).toFloat()
+        mapCard.bringToFront()
         mapCard.isClickable = showStandaloneMap
         mapPreview.isClickable = showStandaloneMap
+    }
+
+    /** Places the map above the default bottom template while keeping it draggable. */
+    private fun positionDefaultFloatingMap() {
+        if (toolsCameraMode || defaultMapPositionApplied) return
+        if (mediaFrame.height <= 0 || mapCard.height <= 0) {
+            mediaFrame.post { positionDefaultFloatingMap() }
+            return
+        }
+
+        val customization = stampCustomization ?: StampCustomizationStore.read(this)
+        val templateMargin = mediaFrame.width * StampRenderer.DEFAULT_HORIZONTAL_MARGIN_FRACTION
+        val templateHeight = mediaFrame.height * 0.30f
+        val gap = dp(DEFAULT_MAP_GAP_DP).toFloat()
+        val templateTop = when (customization.position) {
+            TemplatePosition.TOP -> templateMargin
+            TemplatePosition.MIDDLE -> mediaFrame.height / 2f - templateHeight / 2f
+            TemplatePosition.BOTTOM -> mediaFrame.height - templateMargin - templateHeight
+        }
+        val targetBottom = when (customization.position) {
+            // Keep the map below a top-positioned stamp, since there is no
+            // space above it without leaving the photo frame.
+            TemplatePosition.TOP -> templateTop + templateHeight + gap + mapCard.height
+            else -> templateTop - gap
+        }.coerceIn(
+            (mapCard.height + dp(DEFAULT_MAP_GAP_DP)).toFloat(),
+            (mediaFrame.height - dp(DEFAULT_MAP_GAP_DP)).toFloat()
+        )
+        val currentBottom = (mapCard.top - mediaFrame.top + mapCard.height).toFloat()
+        mapCard.translationY += targetBottom - currentBottom
+        defaultMapPositionApplied = true
     }
 
     private fun setSelectedTab(selectedId: Int) {

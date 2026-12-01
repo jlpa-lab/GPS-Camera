@@ -979,21 +979,21 @@ class StreetViewActivity : AppCompatActivity(), OnMapReadyCallback,
         panoramaHasLocation = false
         pendingPanoramaId = null
         showPreviewState()
-        // Use the default source so Street View can return any nearby 360°
-        // panorama, including indoor imagery and photo spheres.
+        // Keep the Android SDK lookup as the primary path. It is the existing
+        // working Street View flow and remains available when the separate
+        // metadata endpoint is restricted for this API key.
         panorama?.setPosition(point, radiusMeters)
 
-        // The Android panorama SDK can take a long time to resolve a LatLng,
-        // especially after a map tap. Resolve the same point through Google's
-        // Street View metadata endpoint as a fallback, then hand the returned
-        // pano id back to the SDK. This makes map taps and Pegman drops behave
-        // like the Google Maps flow instead of getting stuck on the hint card.
+        // When metadata access is available, use it to correct the result to
+        // the nearest outdoor 360 panorama. This is an enhancement, not a
+        // dependency, so a restricted metadata key cannot break Street View.
         metadataJob = lifecycleScope.launch {
             delay(STREET_VIEW_METADATA_FALLBACK_DELAY_MS)
-            if (request != panoramaRequest || panoramaHasLocation) return@launch
+            if (request != panoramaRequest) return@launch
             val metadata = withContext(Dispatchers.IO) { findStreetViewMetadata(point, radiusMeters) }
             Log.d(TAG, "metadata result=${metadata != null} request=$request current=$panoramaRequest")
-            if (request == panoramaRequest && !panoramaHasLocation && metadata != null) {
+            if (request != panoramaRequest) return@launch
+            if (metadata != null) {
                 pendingPanoramaId = metadata.panoId
                 selectedMapPoint = metadata.position
                 googleMap?.animateCamera(
@@ -1025,38 +1025,43 @@ class StreetViewActivity : AppCompatActivity(), OnMapReadyCallback,
             Log.w(TAG, "Google Maps API key missing for Street View metadata")
             return null
         }
-        val endpoint = URL(
-            "https://maps.googleapis.com/maps/api/streetview/metadata" +
-                "?location=${point.latitude},${point.longitude}" +
-                "&radius=$radiusMeters&key=$apiKey"
-        )
-        val connection = (endpoint.openConnection() as HttpURLConnection).apply {
-            requestMethod = "GET"
-            connectTimeout = STREET_VIEW_METADATA_TIMEOUT_MS.toInt()
-            readTimeout = STREET_VIEW_METADATA_TIMEOUT_MS.toInt()
-        }
-        return try {
-            if (connection.responseCode != HttpURLConnection.HTTP_OK) {
-                Log.w(TAG, "Street View metadata HTTP ${connection.responseCode}")
-                return null
-            }
-            val json = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
-            if (json.optString("status") != "OK") {
-                Log.w(TAG, "Street View metadata status=${json.optString("status")}")
-                return null
-            }
-            val location = json.optJSONObject("location") ?: return null
-            val panoId = json.optString("pano_id").takeIf { it.isNotBlank() } ?: return null
-            StreetViewMetadata(
-                panoId,
-                LatLng(location.optDouble("lat"), location.optDouble("lng"))
+        // Prefer the closest road panorama, then widen the search only when
+        // the exact place has no outdoor 360 coverage.
+        val searchRadii = linkedSetOf(radiusMeters, 1_000, 2_500)
+        for (searchRadius in searchRadii) {
+            val endpoint = URL(
+                "https://maps.googleapis.com/maps/api/streetview/metadata" +
+                    "?location=${point.latitude},${point.longitude}" +
+                    "&radius=$searchRadius&source=outdoor&key=$apiKey"
             )
-        } catch (exception: Exception) {
-            Log.w(TAG, "Street View metadata request failed", exception)
-            null
-        } finally {
-            connection.disconnect()
+            val connection = (endpoint.openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = STREET_VIEW_METADATA_TIMEOUT_MS.toInt()
+                readTimeout = STREET_VIEW_METADATA_TIMEOUT_MS.toInt()
+            }
+            try {
+                if (connection.responseCode != HttpURLConnection.HTTP_OK) {
+                    Log.w(TAG, "Street View metadata HTTP ${connection.responseCode} radius=$searchRadius")
+                    continue
+                }
+                val json = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
+                if (json.optString("status") != "OK") {
+                    Log.d(TAG, "No outdoor Street View radius=$searchRadius status=${json.optString("status")}")
+                    continue
+                }
+                val location = json.optJSONObject("location") ?: continue
+                val panoId = json.optString("pano_id").takeIf { it.isNotBlank() } ?: continue
+                return StreetViewMetadata(
+                    panoId,
+                    LatLng(location.optDouble("lat"), location.optDouble("lng"))
+                )
+            } catch (exception: Exception) {
+                Log.w(TAG, "Street View metadata request failed radius=$searchRadius", exception)
+            } finally {
+                connection.disconnect()
+            }
         }
+        return null
     }
 
     private fun toggleMapFullscreen() {

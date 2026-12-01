@@ -3,6 +3,8 @@ package com.gps.map.camera.and.time.stamp.ui.splash
 import android.animation.ObjectAnimator
 import android.animation.ValueAnimator
 import android.app.Dialog
+import android.app.PendingIntent
+import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
 import android.net.ConnectivityManager
@@ -12,10 +14,12 @@ import android.os.Bundle
 import android.os.CountDownTimer
 import android.os.Handler
 import android.os.Looper
+import android.os.Build
 import android.util.Log
 import android.view.View
 import android.view.WindowManager
 import android.view.animation.LinearInterpolator
+import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import android.provider.Settings
 import android.view.Window
@@ -40,6 +44,7 @@ import com.gps.map.camera.and.time.stamp.databinding.ActivitySplashBinding
 import com.gps.map.camera.and.time.stamp.ui.uninstall.ShortcutManager
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.gps.map.camera.and.time.stamp.utils.Routes
+import com.gps.map.camera.and.time.stamp.widget.WidgetFlow
 import com.onesignal.OneSignal
 
 
@@ -61,6 +66,8 @@ class SplashActivity : AppCompatActivity() , RemoteConfigUtils.Listener {
     private lateinit var consentHandler: ConsentHandler
     private var noInternetDialog: Dialog? = null
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
+    private var widgetPinFlowStarted = false
+    private var widgetPinRequestInFlight = false
 
     private val appSharedPref: AppSharedPref by lazy {
         AppSharedPreferencesApp(applicationContext)
@@ -297,6 +304,14 @@ class SplashActivity : AppCompatActivity() , RemoteConfigUtils.Listener {
 
     override fun onResume() {
         super.onResume()
+        // requestPinAppWidget pauses this activity while the launcher popup is
+        // visible. Re-check only after returning from that popup so a declined
+        // request can be offered again without restarting the splash flow.
+        if (widgetPinFlowStarted && widgetPinRequestInFlight) {
+            widgetPinRequestInFlight = false
+            handler.postDelayed({ continueWidgetFlowAfterPin() }, 350L)
+            return
+        }
         // Re-check network state when returning to app (e.g. after changing settings in Wi-Fi screen)
         // Never show a splash/app-open ad over the consent form. The reference
         // ad-logic flow configures ads only after consent has completed.
@@ -310,6 +325,15 @@ class SplashActivity : AppCompatActivity() , RemoteConfigUtils.Listener {
             }, 1000)
         } else if (!isNetwork()) {
             showNoInternetDialog()
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.getBooleanExtra(WidgetFlow.EXTRA_WIDGET_PIN_CALLBACK, false)) {
+            widgetPinRequestInFlight = false
+            handler.postDelayed({ continueWidgetFlowAfterPin() }, 350L)
         }
     }
 
@@ -366,6 +390,15 @@ class SplashActivity : AppCompatActivity() , RemoteConfigUtils.Listener {
         loaderAnimator?.cancel()
         when {
             isFromUninstallShortcut -> Routes.startConfirmUninstallActivity(this)
+            intent.getStringExtra(WidgetFlow.EXTRA_WIDGET_TYPE) != null -> {
+                val widgetType = intent.getStringExtra(WidgetFlow.EXTRA_WIDGET_TYPE).orEmpty()
+                if (intent.getBooleanExtra(WidgetFlow.EXTRA_FROM_DEVICE_WIDGET, false)) {
+                    openWidgetFeature(widgetType)
+                } else {
+                    beginInAppWidgetFlow(widgetType)
+                    return
+                }
+            }
             shouldShowLanguageNextTime() || appSharedPref.firstOnBoarding -> Routes.startLanguageActivity(
                 this,
                 null
@@ -374,6 +407,72 @@ class SplashActivity : AppCompatActivity() , RemoteConfigUtils.Listener {
             else -> Routes.startMainActivity(this)
         }
        finish()
+    }
+
+    private fun beginInAppWidgetFlow(widgetType: String) {
+        widgetPinFlowStarted = true
+        if (WidgetFlow.isAdded(this, widgetType)) {
+            openWidgetFeature(widgetType)
+        } else {
+            requestWidgetPin(widgetType)
+        }
+    }
+
+    private fun continueWidgetFlowAfterPin() {
+        if (!widgetPinFlowStarted || isFinishing || isDestroyed) return
+        val widgetType = intent.getStringExtra(WidgetFlow.EXTRA_WIDGET_TYPE).orEmpty()
+        if (WidgetFlow.isAdded(this, widgetType)) {
+            openWidgetFeature(widgetType)
+        } else {
+            requestWidgetPin(widgetType)
+        }
+    }
+
+    private fun requestWidgetPin(widgetType: String) {
+        if (widgetPinRequestInFlight) return
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+            finishWidgetFlowWithMessage()
+            return
+        }
+        val provider = WidgetFlow.providerComponent(this, widgetType)
+        val manager = AppWidgetManager.getInstance(this)
+        if (provider == null || !manager.isRequestPinAppWidgetSupported) {
+            finishWidgetFlowWithMessage()
+            return
+        }
+
+        val callbackIntent = Intent(this, SplashActivity::class.java).apply {
+            putExtra(WidgetFlow.EXTRA_WIDGET_TYPE, widgetType)
+            putExtra(WidgetFlow.EXTRA_FROM_DEVICE_WIDGET, false)
+            putExtra(WidgetFlow.EXTRA_WIDGET_PIN_CALLBACK, true)
+            addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        }
+        val callback = PendingIntent.getActivity(
+            this,
+            widgetType.hashCode(),
+            callbackIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        widgetPinRequestInFlight = manager.requestPinAppWidget(provider, null, callback)
+        if (!widgetPinRequestInFlight) finishWidgetFlowWithMessage()
+    }
+
+    private fun finishWidgetFlowWithMessage() {
+        widgetPinFlowStarted = false
+        Toast.makeText(this, R.string.widget_add_unavailable, Toast.LENGTH_SHORT).show()
+        finish()
+    }
+
+    private fun openWidgetFeature(widgetType: String) {
+        widgetPinFlowStarted = false
+        widgetPinRequestInFlight = false
+        when (widgetType) {
+            WidgetFlow.LIVE_GPS -> Routes.startMapViewActivity(this)
+            WidgetFlow.WORLD_VIEW -> Routes.startEarthViewActivity(this)
+            WidgetFlow.TRENDING_VIEW -> Routes.startLiveVideoActivity(this)
+            else -> return
+        }
+        finish()
     }
     private fun loadSplashBanner() {
         val bannerConfig = AdRemoteConfig.banner_splash

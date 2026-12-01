@@ -1,5 +1,6 @@
 package com.gps.map.camera.and.time.stamp
 
+import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
 import android.view.View
@@ -17,6 +18,8 @@ import com.gps.map.camera.and.time.stamp.ui.home.HomeFragment
 import com.gps.map.camera.and.time.stamp.ui.settings.SettingsFragment
 import com.gps.map.camera.and.time.stamp.ui.tools.ToolsFragment
 import com.gps.map.camera.and.time.stamp.ui.widget.WidgetFragment
+import com.gps.map.camera.and.time.stamp.utils.Routes
+import com.gps.map.camera.and.time.stamp.widget.WidgetFlow
 
 class MainActivity : AppCompatActivity() {
 
@@ -33,6 +36,28 @@ class MainActivity : AppCompatActivity() {
 
         if (savedInstanceState == null) {
             selectTab(0, HomeFragment())
+        }
+        handleWidgetPinCallback(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleWidgetPinCallback(intent)
+    }
+
+    private fun handleWidgetPinCallback(intent: Intent) {
+        if (!intent.getBooleanExtra(WidgetFlow.EXTRA_WIDGET_PIN_CALLBACK, false)) return
+
+        val widgetType = intent.getStringExtra(WidgetFlow.EXTRA_WIDGET_TYPE).orEmpty()
+        intent.removeExtra(WidgetFlow.EXTRA_WIDGET_PIN_CALLBACK)
+        intent.removeExtra(WidgetFlow.EXTRA_WIDGET_TYPE)
+        if (!WidgetFlow.isAdded(this, widgetType)) return
+
+        when (widgetType) {
+            WidgetFlow.LIVE_GPS -> Routes.startMapViewActivity(this)
+            WidgetFlow.WORLD_VIEW -> Routes.startEarthViewActivity(this)
+            WidgetFlow.TRENDING_VIEW -> Routes.startLiveVideoActivity(this)
         }
     }
 

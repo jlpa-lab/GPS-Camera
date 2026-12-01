@@ -323,9 +323,9 @@
         android:background="@drawable/bg_earth_place_card"
         android:orientation="vertical"
         android:paddingStart="14dp"
-        android:paddingTop="14dp"
+        android:paddingTop="18dp"
         android:paddingEnd="14dp"
-        android:paddingBottom="14dp"
+        android:paddingBottom="18dp"
         android:visibility="gone"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
@@ -337,16 +337,16 @@
             android:layout_height="wrap_content"
             android:fontFamily="@font/poppins_semibold"
             android:textColor="@color/location_primary_text"
-            android:textSize="16sp" />
+            android:textSize="18sp" />
 
         <TextView
             android:id="@+id/earth_view_place_address"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
+            android:layout_marginTop="8dp"
             android:fontFamily="@font/poppins_regular"
             android:textColor="@color/subtitle_text_color"
-            android:textSize="12sp" />
+            android:textSize="14sp" />
     </LinearLayout>
 
     <TextView
@@ -363,7 +363,7 @@
         android:gravity="center"
         android:text="@string/earth_view_open_street_view"
         android:textColor="@color/location_primary_text"
-        android:textSize="14sp"
+        android:textSize="16sp"
         android:visibility="gone"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"

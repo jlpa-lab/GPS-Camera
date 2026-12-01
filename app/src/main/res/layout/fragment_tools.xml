@@ -101,7 +101,10 @@
                     android:contentDescription="@string/open" />
             </LinearLayout>
 
-            <View style="@style/ToolsListDivider" />
+            <View
+                android:id="@+id/tools_divider_after_camera"
+                style="@style/ToolsListDivider"
+                android:visibility="gone" />
 
             <LinearLayout
                 android:id="@+id/tool_video"
@@ -119,7 +122,10 @@
                     android:contentDescription="@string/open" />
             </LinearLayout>
 
-            <View style="@style/ToolsListDivider" />
+            <View
+                android:id="@+id/tools_divider_after_video"
+                style="@style/ToolsListDivider"
+                android:visibility="gone" />
 
             <LinearLayout
                 android:id="@+id/tool_area_measurement"

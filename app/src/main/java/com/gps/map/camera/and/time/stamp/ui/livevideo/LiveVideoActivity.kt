@@ -36,6 +36,10 @@ class LiveVideoActivity : AppCompatActivity() {
     companion object {
         private const val RECENT_SEARCHES_KEY = "live_video_recent_searches"
         private const val RECENT_SEARCHES_SEPARATOR = "\u001F"
+        private const val YOUTUBE_VIDEO_BATCH_SIZE = 50
+        private const val YOUTUBE_AVAILABILITY_CACHE_KEY = "live_video_youtube_availability"
+        private const val YOUTUBE_AVAILABILITY_CACHE_TIME_KEY = "live_video_youtube_availability_time"
+        private const val YOUTUBE_AVAILABILITY_CACHE_TTL_MS = 15 * 60 * 1000L
     }
 
     private data class LiveVideoPin(
@@ -238,7 +242,9 @@ class LiveVideoActivity : AppCompatActivity() {
     private fun searchYoutubeLive(query: String) {
         val requestId = ++remoteSearchRequest
         Thread {
-            val result = runCatching { fetchYoutubeLiveResults(query) }
+            val result = runCatching {
+                fetchYoutubeLiveResults(query).let(::filterUnavailableVideos)
+            }
             runOnUiThread {
                 if (requestId != remoteSearchRequest || !searchQuery.equals(query, ignoreCase = true)) return@runOnUiThread
                 remoteSearchPending = false
@@ -399,14 +405,117 @@ class LiveVideoActivity : AppCompatActivity() {
                     }
                 }
             }
+            val availableVideos = result.getOrNull()?.let(::filterUnavailableVideos)
 
             runOnUiThread {
-                allVideos = result.getOrDefault(emptyList())
+                allVideos = availableVideos ?: result.getOrDefault(emptyList())
                 dataLoadFailed = result.isFailure || allVideos.isEmpty()
                 loading.visibility = View.GONE
                 renderVideos()
             }
         }.start()
+    }
+
+    /**
+     * Removes catalogue entries that this app cannot play in its embedded player.
+     *
+     * Do not require uploadStatus=processed here. YouTube commonly reports an
+     * active live broadcast as uploadStatus=uploaded, even though the video is
+     * public, embeddable, and playable. Requiring processed incorrectly removed
+     * valid live cameras from the original catalogue.
+     */
+    private fun filterUnavailableVideos(videos: List<LiveVideoPin>): List<LiveVideoPin> {
+        if (videos.isEmpty() || BuildConfig.YOUTUBE_API_KEY.isBlank()) return videos
+
+        val ids = videos.map { it.youtubeId }.distinct()
+        val availability = readAvailabilityCache(ids)
+        val idsToCheck = ids.filterNot(availability::containsKey)
+        var fetchedFreshAvailability = false
+        idsToCheck.chunked(YOUTUBE_VIDEO_BATCH_SIZE)
+            .forEach { ids ->
+                runCatching { fetchYoutubeVideoAvailability(ids) }
+                    .getOrNull()
+                    ?.let {
+                        availability.putAll(it)
+                        fetchedFreshAvailability = true
+                    }
+            }
+
+        if (fetchedFreshAvailability) writeAvailabilityCache(availability)
+        // If YouTube is temporarily unreachable, keep the catalogue usable and
+        // let the player perform its normal stream error handling.
+        if (availability.isEmpty()) return videos
+        return videos.filter { availability[it.youtubeId] != false }
+    }
+
+    private fun readAvailabilityCache(ids: List<String>): MutableMap<String, Boolean> {
+        val preferences = getPreferences(MODE_PRIVATE)
+        val cachedAt = preferences.getLong(YOUTUBE_AVAILABILITY_CACHE_TIME_KEY, 0L)
+        if (cachedAt <= 0L || System.currentTimeMillis() - cachedAt > YOUTUBE_AVAILABILITY_CACHE_TTL_MS) {
+            return mutableMapOf()
+        }
+        val cached = runCatching {
+            JSONObject(preferences.getString(YOUTUBE_AVAILABILITY_CACHE_KEY, "{}"))
+        }.getOrNull() ?: return mutableMapOf()
+        return ids.mapNotNull { id ->
+            if (cached.has(id)) id to cached.optBoolean(id) else null
+        }.toMap().toMutableMap()
+    }
+
+    private fun writeAvailabilityCache(availability: Map<String, Boolean>) {
+        if (availability.isEmpty()) return
+        val cached = JSONObject().apply {
+            availability.forEach { (id, isAvailable) -> put(id, isAvailable) }
+        }
+        getPreferences(MODE_PRIVATE).edit()
+            .putString(YOUTUBE_AVAILABILITY_CACHE_KEY, cached.toString())
+            .putLong(YOUTUBE_AVAILABILITY_CACHE_TIME_KEY, System.currentTimeMillis())
+            .apply()
+    }
+
+    private fun fetchYoutubeVideoAvailability(ids: List<String>): Map<String, Boolean> {
+        if (ids.isEmpty()) return emptyMap()
+        val endpoint = Uri.Builder()
+            .scheme("https")
+            .authority("www.googleapis.com")
+            .path("youtube/v3/videos")
+            .appendQueryParameter("part", "status,player")
+            .appendQueryParameter("id", ids.joinToString(","))
+            .appendQueryParameter("key", BuildConfig.YOUTUBE_API_KEY)
+            .build()
+        val connection = (URL(endpoint.toString()).openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = 5_000
+            readTimeout = 8_000
+            setRequestProperty("Accept", "application/json")
+        }
+        try {
+            if (connection.responseCode !in 200..299) {
+                error("YouTube video availability failed with HTTP ${connection.responseCode}")
+            }
+            val json = connection.inputStream.bufferedReader().use { it.readText() }
+            val items = JSONObject(json).optJSONArray("items")
+            val availability = ids.associateWith { false }.toMutableMap()
+            if (items != null) {
+                for (index in 0 until items.length()) {
+                    val item = items.optJSONObject(index) ?: continue
+                    val videoId = item.optString("id").takeIf { it.isNotBlank() } ?: continue
+                    val status = item.optJSONObject("status") ?: continue
+                    val playablePrivacy = status.optString("privacyStatus") in setOf("public", "unlisted")
+                    val uploadStatus = status.optString("uploadStatus")
+                    val uploadHealthy = uploadStatus !in setOf("deleted", "failed", "rejected")
+                    val embeddable = status.optBoolean("embeddable", false)
+                    val hasEmbedPlayer = item.optJSONObject("player")
+                        ?.optString("embedHtml")
+                        .orEmpty()
+                        .isNotBlank()
+                    availability[videoId] = playablePrivacy && uploadHealthy && embeddable && hasEmbedPlayer
+                }
+            }
+            return availability
+        } finally {
+            connection.disconnect()
+        }
     }
 
     private fun renderVideos() {

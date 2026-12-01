@@ -291,6 +291,8 @@ class EarthViewActivity : AppCompatActivity(), OnMapReadyCallback {
                 searchInput.setText(initialPlace.name)
                 updatingSearchText = false
                 showPlaceOnGlobe(initialPlace)
+                // An initial place is already a result. Keep the query field
+                // expanded while restoring the full-size result map.
                 setSearchMode(true)
                 setResultMode(true, initialPlace)
             }
@@ -668,6 +670,8 @@ class EarthViewActivity : AppCompatActivity(), OnMapReadyCallback {
         searchInput.clearFocus()
         hideKeyboard()
         setViewMode(true)
+        // Keep the search field visible in the selected-result state. The
+        // result state uses the full-size globe after the result list closes.
         setSearchMode(true)
         setResultMode(false)
         setMapLoading(true)
@@ -726,6 +730,15 @@ class EarthViewActivity : AppCompatActivity(), OnMapReadyCallback {
         placeDetails.visibility = if (active) View.VISIBLE else View.GONE
         resultStreetViewButton.visibility = if (active) View.VISIBLE else View.GONE
         splitView.visibility = if (active) View.VISIBLE else View.GONE
+        if (active) {
+            // Do not leave the regular current-location action underneath the
+            // result card; result mode has one dedicated Street View action.
+            nativeAllSearchSlot.visibility = View.GONE
+            streetViewButton.visibility = View.GONE
+            earthControls.visibility = View.GONE
+        } else if (searchMode) {
+            nativeAllSearchSlot.visibility = View.VISIBLE
+        }
         if (active && place != null) {
             placeTitle.text = place.name
             placeAddress.text = formatPlaceAddress(place)
@@ -734,18 +747,22 @@ class EarthViewActivity : AppCompatActivity(), OnMapReadyCallback {
         updateMapLayout()
         // Search results must remain in the WorldWind Earth view. The Google
         // MapView is reserved for the explicit 2D control only.
-        if (active) setViewMode(true)
+        if (active) {
+            setViewMode(true)
+        }
     }
 
     private fun updateMapLayout() {
         val layoutParams = mapContainer.layoutParams as ConstraintLayout.LayoutParams
         layoutParams.dimensionRatio = null
-        // Search results live below the map. Shrink the 3D globe while the
-        // search panel is open so the result list remains visible and can
-        // consume the remaining space for scrolling.
-        layoutParams.height = dp(if (searchMode) SEARCH_MAP_HEIGHT_DP else MAP_HEIGHT_DP)
+        // Shrink the 3D globe only while the search-results list is open. A
+        // selected place keeps the expanded search field but restores the
+        // full-size result map.
+        val compactSearch = searchMode && !resultMode
+        val searchHeaderVisible = searchMode || resultMode
+        layoutParams.height = dp(if (compactSearch) SEARCH_MAP_HEIGHT_DP else MAP_HEIGHT_DP)
         layoutParams.topToTop = ConstraintLayout.LayoutParams.UNSET
-        layoutParams.topToBottom = if (searchMode) {
+        layoutParams.topToBottom = if (searchHeaderVisible) {
             R.id.earth_view_search_overlay
         } else {
             R.id.earth_view_header_overlay
@@ -753,7 +770,7 @@ class EarthViewActivity : AppCompatActivity(), OnMapReadyCallback {
         layoutParams.bottomToBottom = ConstraintLayout.LayoutParams.UNSET
         layoutParams.marginStart = dp(20)
         layoutParams.marginEnd = dp(20)
-        layoutParams.topMargin = if (searchMode) dp(16) else dp(MAP_TOP_MARGIN_DP)
+        layoutParams.topMargin = if (searchHeaderVisible) dp(16) else dp(MAP_TOP_MARGIN_DP)
         mapContainer.layoutParams = layoutParams
         mapContainer.background = ContextCompat.getDrawable(this, R.drawable.bg_earth_map_result)
         mapContainer.clipToOutline = true
@@ -952,7 +969,15 @@ class EarthViewActivity : AppCompatActivity(), OnMapReadyCallback {
         locationProvider.findCurrentLocation(
             onSuccess = { location ->
                 runOnUiThread {
-                    showPlaceOnGlobe(currentLocationPlace(location.latitude, location.longitude))
+                    val place = currentLocationPlace(location.latitude, location.longitude)
+                    searchResults.visibility = View.GONE
+                    hideKeyboard()
+                    updatingSearchText = true
+                    searchInput.setText(place.name)
+                    updatingSearchText = false
+                    showPlaceOnGlobe(place)
+                    setSearchMode(true)
+                    setResultMode(true, place)
                 }
             },
             onFailure = { runOnUiThread { showLocationUnavailable() } }
