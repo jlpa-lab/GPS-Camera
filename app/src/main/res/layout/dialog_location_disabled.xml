@@ -10,15 +10,12 @@
     android:paddingEnd="20dp"
     android:paddingBottom="20dp">
 
-    <TextView
+    <ImageView
         android:id="@+id/location_dialog_icon"
-        android:layout_width="wrap_content"
-        android:layout_height="80dp"
-        android:fontFamily="sans-serif"
+        android:layout_width="87dp"
+        android:layout_height="87dp"
         android:gravity="center"
-        android:includeFontPadding="false"
-        android:text="@string/map_emoji"
-        android:textSize="68sp" />
+        android:src="@drawable/permissions_location" />
 
     <TextView
         android:id="@+id/location_dialog_title"

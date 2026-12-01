@@ -21,9 +21,6 @@ val AdRemoteConfig.Companion.banner_all: AdUnitConfig
 val AdRemoteConfig.Companion.inter_back: AdUnitConfig
     get() = getInstance().inter_back
 
-val AdRemoteConfig.Companion.banner_splash_uninstall: AdUnitConfig
-    get() = getInstance().banner_splash_uninstall
-
 val AdRemoteConfig.Companion.native_language_1: AdUnitConfig
     get() = getInstance().native_language_1
 
@@ -53,26 +50,11 @@ val AdRemoteConfig.Companion.native_onboarding_fullscreen_1_2: AdUnitConfig
 
 val AdRemoteConfig.Companion.native_onboarding_fullscreen_2_2: AdUnitConfig
     get() = getInstance().native_onboarding_fullscreen_2_2
-
-//val AdRemoteConfig.Companion.native_onboarding_fullscreen_1_4: AdUnitConfig
-//    get() = getInstance().native_onboarding_fullscreen_1_4
-//
-//val AdRemoteConfig.Companion.native_onboarding_fullscreen_2_4: AdUnitConfig
-//    get() = getInstance().native_onboarding_fullscreen_2_4
 val AdRemoteConfig.Companion.native_home: AdUnitConfig
     get() = getInstance().native_home
 
 val AdRemoteConfig.Companion.native_all: AdUnitConfig
     get() = getInstance().native_all
-
-val AdRemoteConfig.Companion.native_permission: AdUnitConfig
-    get() = getInstance().native_permission
-
-val AdRemoteConfig.Companion.inter_onboarding: AdUnitConfig
-    get() = getInstance().inter_onboarding
-
-val AdRemoteConfig.Companion.banner_home: AdUnitConfig
-    get() = getInstance().banner_home
 
 val AdRemoteConfig.Companion.banner_collapsible_home: AdUnitConfig
     get() = getInstance().banner_collapsible_home
@@ -82,12 +64,6 @@ val AdRemoteConfig.Companion.native_uninstall: AdUnitConfig
 
 val AdRemoteConfig.Companion.native_welcome_back: AdUnitConfig
     get() = getInstance().native_welcome_back
-
-val AdRemoteConfig.Companion.native_welcome: AdUnitConfig
-    get() = native_welcome_back
-
-val AdRemoteConfig.Companion.inter_welcome: AdUnitConfig
-    get() = getInstance().inter_welcome
 
 val AdRemoteConfig.Companion.inter_welcome_back: AdUnitConfig
     get() = getInstance().inter_welcome_back

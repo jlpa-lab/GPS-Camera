@@ -142,9 +142,6 @@ data class AdRemoteConfig(
     val banner_splash: AdUnitConfig
         get() = getAdUnit("banner_splash")
 
-    val banner_splash_uninstall: AdUnitConfig
-        get() = getAdUnit("banner_splash_uninstall")
-
     val native_language_1: AdUnitConfig
         get() = getAdUnit("native_language_1")
 
@@ -181,21 +178,11 @@ data class AdRemoteConfig(
     val native_onboarding_fullscreen_2_4: AdUnitConfig
         get() = getAdUnit("native_onboarding_fullscreen_2_4")
 
-    val native_permission: AdUnitConfig
-        get() = getAdUnit("native_permission")
-
     val native_home: AdUnitConfig
         get() = getAdUnit("native_home")
 
     val native_all: AdUnitConfig
         get() = getAdUnit("native_all")
-
-    val inter_onboarding: AdUnitConfig
-        get() = getAdUnit("inter_onboarding")
-
-
-    val banner_home: AdUnitConfig
-        get() = getAdUnit("banner_home")
 
     val native_uninstall: AdUnitConfig
         get() = getAdUnit("native_uninstall")
@@ -206,10 +193,6 @@ data class AdRemoteConfig(
     /** Legacy source compatibility for callers that still use the old key. */
     val native_welcome: AdUnitConfig
         get() = native_welcome_back
-
-    val inter_welcome: AdUnitConfig
-        get() = getAdUnit("inter_welcome")
-
     /** Interstitial used by the Welcome Back resume flow. */
     val inter_welcome_back: AdUnitConfig
         get() = getAdUnit("inter_welcome_back")

@@ -19,11 +19,6 @@
     "isEnable": true,
     "enable_ua_check": false
   },
-  "inter_splash_uninstall": {
-    "id": "ca-app-pub-3940256099942544/1033173712",
-    "isEnable": true,
-    "enable_ua_check": false
-  },
   "banner_splash": {
     "id": "ca-app-pub-3940256099942544/9214589741",
     "isEnable": true,
@@ -37,12 +32,6 @@
     "enable_ua_check": false
   },
   "banner_collapsible_home": {
-    "id": "ca-app-pub-3940256099942544/9214589741",
-    "isEnable": true,
-    "reloadIntervalSeconds": 30,
-    "enable_ua_check": false
-  },
-  "banner_splash_uninstall": {
     "id": "ca-app-pub-3940256099942544/9214589741",
     "isEnable": true,
     "reloadIntervalSeconds": 30,
@@ -120,15 +109,6 @@
     "components": ["media", "icon_headline","body","cta"],
     "enable_ua_check": true
   },
-  "native_permission": {
-    "id": "ca-app-pub-3940256099942544/2247696110",
-    "isEnable": true,
-    "colorCTA": "default",
-    "heightCTA": 45,
-    "positionCTA": "BOTTOM",
-    "components": ["icon_headline", "body", "media", "cta"],
-    "enable_ua_check": false
-  },
   "native_home": {
     "id": "ca-app-pub-3940256099942544/2247696110",
     "isEnable": true,
@@ -148,17 +128,6 @@
     "components": ["icon_headline", "body", "media", "cta"],
     "enable_ua_check": false
   },
-  "inter_onboarding": {
-    "id": "ca-app-pub-3940256099942544/1033173712",
-    "isEnable": true,
-    "enable_ua_check": true
-  },
-  "banner_home": {
-    "id": "ca-app-pub-3940256099942544/9214589741",
-    "isEnable": true,
-    "reloadIntervalSeconds": 30,
-    "enable_ua_check": false
-  },
   "native_uninstall": {
     "id": "ca-app-pub-3940256099942544/2247696110",
     "isEnable": true,
@@ -176,11 +145,6 @@
     "heightCTA": 45,
     "positionCTA": "BOTTOM",
     "components": ["icon_headline", "body", "media", "cta"],
-    "enable_ua_check": false
-  },
-  "inter_welcome": {
-    "id": "ca-app-pub-3940256099942544/1033173712",
-    "isEnable": true,
     "enable_ua_check": false
   },
   "inter_welcome_back": {

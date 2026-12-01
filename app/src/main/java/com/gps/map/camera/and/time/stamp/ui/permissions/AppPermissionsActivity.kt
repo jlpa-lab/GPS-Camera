@@ -100,10 +100,6 @@ class AppPermissionsActivity : BaseActivity<ActivityAppPermissionsBinding>() {
             // permission flow and offer a clear next action instead of
             // silently sending them to Settings.
             showPermissionFollowUpDialog(requestedKind)
-        } else if (fromOnboarding && allPermissionsGranted()) {
-            finishPermissionFlow()
-        } else if (!fromOnboarding && allPermissionsGranted()) {
-            finish()
         }
     }
 

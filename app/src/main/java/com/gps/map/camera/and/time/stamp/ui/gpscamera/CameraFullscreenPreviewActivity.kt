@@ -2,7 +2,6 @@ package com.gps.map.camera.and.time.stamp.ui.gpscamera
 
 import android.app.Activity
 import android.os.Bundle
-import android.view.View
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.TextView

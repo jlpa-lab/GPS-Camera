@@ -559,7 +559,7 @@ class StreetViewActivity : AppCompatActivity(), OnMapReadyCallback,
         readyPanorama.isZoomGesturesEnabled = true
         readyPanorama.isPanningGesturesEnabled = true
         readyPanorama.isStreetNamesEnabled = true
-        readyPanorama.setOnStreetViewPanoramaChangeListener { location ->
+        readyPanorama.setOnStreetViewPanoramaChangeListener { location: StreetViewPanoramaLocation? ->
             lastPanoramaLocation = location
             if (location == null) {
                 // The SDK can emit a transient null while it changes from the

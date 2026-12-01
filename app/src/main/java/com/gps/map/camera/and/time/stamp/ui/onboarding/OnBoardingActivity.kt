@@ -52,8 +52,6 @@ class OnBoardingActivity : BaseActivity<ActivityOnboardingBinding>() {
                 R.layout.layout_native_onboarding_full
             )
 
-            AdsManager.loadInterOnboarding(this)
-
         }, 100L)
     }
 
@@ -161,10 +159,8 @@ class OnBoardingActivity : BaseActivity<ActivityOnboardingBinding>() {
 
     private fun startNextActivity() {
         registerShortcutsAfterOnboarding()
-        AdsManager.showInterOnboarding(this) {
             Routes.startAppPermissionsActivity(this, fromOnboarding = true)
             finish()
-        }
     }
 
     override fun onActivityBackPressed() {

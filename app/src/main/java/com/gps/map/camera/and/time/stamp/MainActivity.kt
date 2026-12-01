@@ -12,7 +12,6 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.fragment.app.Fragment
 import com.gps.map.camera.and.time.stamp.ads.AdRemoteConfig
 import com.gps.map.camera.and.time.stamp.ads.AdsManager
-import com.gps.map.camera.and.time.stamp.ads.banner_home
 import com.gps.map.camera.and.time.stamp.ads.banner_collapsible_home
 import com.gps.map.camera.and.time.stamp.ui.home.HomeFragment
 import com.gps.map.camera.and.time.stamp.ui.settings.SettingsFragment
@@ -109,8 +108,7 @@ class MainActivity : AppCompatActivity() {
     private fun loadNavigationBanner(index: Int) {
         val isHome = index == 0
         AdsManager.loadBanner(
-            this,
-            if (isHome) AdRemoteConfig.banner_collapsible_home else AdRemoteConfig.banner_home,
+            this, AdRemoteConfig.banner_collapsible_home,
             findViewById(R.id.fr_banner_collapsible_home),
             isCollapse = isHome
         )

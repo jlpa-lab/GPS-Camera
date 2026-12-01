@@ -39,6 +39,7 @@ class CameraSavedPhotoActivity : AppCompatActivity() {
             finish()
         }
     }
+
     private fun loadSavedPhotoBanner() {
         val bannerConfig = AdRemoteConfig.banner_all
         AdsManager.loadBanner(

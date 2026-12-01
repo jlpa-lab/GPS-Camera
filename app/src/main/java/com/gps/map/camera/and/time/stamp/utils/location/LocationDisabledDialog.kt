@@ -12,6 +12,7 @@ import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.view.Gravity
 import android.view.WindowManager
+import android.widget.ImageView
 import android.widget.TextView
 import androidx.core.content.ContextCompat
 import com.gps.map.camera.and.time.stamp.R
@@ -83,13 +84,12 @@ object LocationDisabledDialog {
         dialog.setContentView(R.layout.dialog_location_disabled)
         dialog.setCancelable(true)
         dialog.setCanceledOnTouchOutside(true)
-        val icon = dialog.findViewById<TextView>(R.id.location_dialog_icon)
+        val icon = dialog.findViewById<ImageView>(R.id.location_dialog_icon)
         val title = dialog.findViewById<TextView>(R.id.location_dialog_title)
         val message = dialog.findViewById<TextView>(R.id.location_dialog_message)
         val primary = dialog.findViewById<TextView>(R.id.location_dialog_turn_on)
         val secondary = dialog.findViewById<TextView>(R.id.location_dialog_not_now)
 
-        icon.text = mode.icon
         title.setText(mode.titleRes)
         message.setText(mode.messageRes)
         primary.setText(mode.primaryRes)

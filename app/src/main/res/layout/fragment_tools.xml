@@ -87,7 +87,8 @@
 
             <LinearLayout
                 android:id="@+id/tool_camera"
-                style="@style/ToolsListRow">
+                style="@style/ToolsListRow"
+                android:visibility="gone">
                 <ImageView
                     style="@style/ToolsListIcon"
                     android:contentDescription="@string/tools_gps_camera"
@@ -104,7 +105,8 @@
 
             <LinearLayout
                 android:id="@+id/tool_video"
-                style="@style/ToolsListRow">
+                style="@style/ToolsListRow"
+                android:visibility="gone">
                 <ImageView
                     style="@style/ToolsListIcon"
                     android:contentDescription="@string/tools_gps_video"

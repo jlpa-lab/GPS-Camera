@@ -261,17 +261,6 @@ object AdsManager {
 //        )
 //    }
 
-    fun loadNativePermission(activity: Activity, layoutRes: Int) {
-        val config = AdRemoteConfig.native_permission
-        loadNativeInternal(
-            activity,
-            config,
-            layoutRes,
-            nativePermissionAdLive,
-            ERainAd.getInstance().getShouldDisplayNativePermission(config.enableUaCheck)
-            )
-    }
-
     fun loadNativeHome(activity: Activity, layoutRes: Int) {
         val config = AdRemoteConfig.native_home
         loadNativeInternal(
@@ -361,46 +350,46 @@ object AdsManager {
         loadNativeForDashboard(activity, "native_onboarding_fullscreen_1_3", layoutRes)
     }
 
-    fun loadInterOnboarding(context: Context, ignoreLimit: Boolean = false) {
-        val config = AdRemoteConfig.inter_onboarding
-        if (!config.isEnable
-            || !RemoteConfigUtils.getShowAds()
-            || AppPurchase.getInstance().isPurchased(context)
-            || (!ignoreLimit && !ERainAd.getInstance().getShouldDisplayInterOnboarding(config.enableUaCheck))
-        ) {
-            interOnboarding = null
-            return
-        }
-        AdAnalytics.requested("inter_onboarding", "interstitial", config.id)
-        interOnboarding = ERainAd.getInstance().getInterstitialAds(
-            context,
-            config.id,
-            trackedInterstitialCallback("inter_onboarding", adUnitId = config.id)
-        )
-    }
+//    fun loadInterOnboarding(context: Context, ignoreLimit: Boolean = false) {
+//        val config = AdRemoteConfig.inter_onboarding
+//        if (!config.isEnable
+//            || !RemoteConfigUtils.getShowAds()
+//            || AppPurchase.getInstance().isPurchased(context)
+//            || (!ignoreLimit && !ERainAd.getInstance().getShouldDisplayInterOnboarding(config.enableUaCheck))
+//        ) {
+//            interOnboarding = null
+//            return
+//        }
+//        AdAnalytics.requested("inter_onboarding", "interstitial", config.id)
+//        interOnboarding = ERainAd.getInstance().getInterstitialAds(
+//            context,
+//            config.id,
+//            trackedInterstitialCallback("inter_onboarding", adUnitId = config.id)
+//        )
+//    }
 
 
 
-    fun showInterOnboarding(context: Context, ignoreLimit: Boolean = false, onAction: () -> Unit) {
-        val interstitial = interOnboarding
-        if (interstitial != null && interstitial.isReady && !AppPurchase.getInstance()
-                .isPurchased(context) && (ignoreLimit)
-        ) {
-            ERainAd.getInstance()
-                .forceShowInterstitial(
-                    context,
-                    interstitial,
-                    trackedInterstitialCallback(
-                        "inter_onboarding",
-                        adUnitId = AdRemoteConfig.inter_onboarding.id,
-                        onNext = onAction
-                    ),
-                    true
-                )
-        } else {
-            onAction()
-        }
-    }
+//    fun showInterOnboarding(context: Context, ignoreLimit: Boolean = false, onAction: () -> Unit) {
+//        val interstitial = interOnboarding
+//        if (interstitial != null && interstitial.isReady && !AppPurchase.getInstance()
+//                .isPurchased(context) && (ignoreLimit)
+//        ) {
+//            ERainAd.getInstance()
+//                .forceShowInterstitial(
+//                    context,
+//                    interstitial,
+//                    trackedInterstitialCallback(
+//                        "inter_onboarding",
+//                        adUnitId = AdRemoteConfig.inter_onboarding.id,
+//                        onNext = onAction
+//                    ),
+//                    true
+//                )
+//        } else {
+//            onAction()
+//        }
+//    }
 
     fun loadInterBack(context: Context, ignoreLimit: Boolean = false) {
         val cached = interHomeBackAdLive.value?.takeIf { it.isReady }

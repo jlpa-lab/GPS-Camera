@@ -28,7 +28,6 @@ import com.gps.map.camera.and.time.stamp.ads.AdsManager
 import com.gps.map.camera.and.time.stamp.ads.AdsManager.loadNativeLanguage
 import com.gps.map.camera.and.time.stamp.ads.RemoteConfigUtils
 import com.gps.map.camera.and.time.stamp.ads.banner_splash
-import com.gps.map.camera.and.time.stamp.ads.banner_splash_uninstall
 import com.gps.map.camera.and.time.stamp.ads.inter_splash
 import com.gps.map.camera.and.time.stamp.ads.inter_splash_uninstall
 import com.gps.map.camera.and.time.stamp.app.AppConstants
@@ -377,11 +376,7 @@ class SplashActivity : AppCompatActivity() , RemoteConfigUtils.Listener {
        finish()
     }
     private fun loadSplashBanner() {
-        val bannerConfig = if (isFromUninstallShortcut) {
-            AdRemoteConfig.banner_splash_uninstall
-        } else {
-            AdRemoteConfig.banner_splash
-        }
+        val bannerConfig = AdRemoteConfig.banner_splash
         AdsManager.loadBanner(
             this,
             bannerConfig,
