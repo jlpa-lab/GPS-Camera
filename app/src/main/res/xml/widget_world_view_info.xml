@@ -2,6 +2,7 @@
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/widget_world_view_description"
     android:initialLayout="@layout/appwidget_world_view"
+    android:previewLayout="@layout/appwidget_world_view"
     android:minHeight="225dp"
     android:minWidth="160dp"
     android:previewImage="@drawable/home_earth_view"

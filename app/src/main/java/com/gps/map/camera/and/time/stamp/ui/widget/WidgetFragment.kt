@@ -12,7 +12,6 @@ import androidx.fragment.app.Fragment
 import com.gps.map.camera.and.time.stamp.MainActivity
 import com.gps.map.camera.and.time.stamp.R
 import com.gps.map.camera.and.time.stamp.ads.AdsManager
-import com.gps.map.camera.and.time.stamp.utils.Routes
 import com.gps.map.camera.and.time.stamp.widget.WidgetFlow
 
 class WidgetFragment : Fragment(R.layout.fragment_widget) {
@@ -40,6 +39,9 @@ class WidgetFragment : Fragment(R.layout.fragment_widget) {
         view.findViewById<View>(R.id.widget_trending_card).setOnClickListener {
             handleWidgetTap(WidgetFlow.TRENDING_VIEW)
         }
+        view.findViewById<View>(R.id.widget_add_button).setOnClickListener {
+            handleWidgetTap(WidgetFlow.LIVE_GPS)
+        }
     }
 
     override fun onResume() {
@@ -52,11 +54,6 @@ class WidgetFragment : Fragment(R.layout.fragment_widget) {
 
     private fun handleWidgetTap(widgetType: String) {
         val activity = requireActivity()
-        if (WidgetFlow.isAdded(activity, widgetType)) {
-            openWidgetFeature(widgetType)
-            return
-        }
-
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
             showWidgetUnavailable()
             return
@@ -84,14 +81,6 @@ class WidgetFragment : Fragment(R.layout.fragment_widget) {
 
         widgetPinRequestInFlight = manager.requestPinAppWidget(provider, null, callback)
         if (!widgetPinRequestInFlight) showWidgetUnavailable()
-    }
-
-    private fun openWidgetFeature(widgetType: String) {
-        when (widgetType) {
-            WidgetFlow.LIVE_GPS -> Routes.startMapViewActivity(requireActivity())
-            WidgetFlow.WORLD_VIEW -> Routes.startEarthViewActivity(requireActivity())
-            WidgetFlow.TRENDING_VIEW -> Routes.startLiveVideoActivity(requireActivity())
-        }
     }
 
     private fun showWidgetUnavailable() {

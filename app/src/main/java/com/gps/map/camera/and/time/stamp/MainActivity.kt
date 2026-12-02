@@ -53,12 +53,6 @@ class MainActivity : AppCompatActivity() {
         intent.removeExtra(WidgetFlow.EXTRA_WIDGET_PIN_CALLBACK)
         intent.removeExtra(WidgetFlow.EXTRA_WIDGET_TYPE)
         if (!WidgetFlow.isAdded(this, widgetType)) return
-
-        when (widgetType) {
-            WidgetFlow.LIVE_GPS -> Routes.startMapViewActivity(this)
-            WidgetFlow.WORLD_VIEW -> Routes.startEarthViewActivity(this)
-            WidgetFlow.TRENDING_VIEW -> Routes.startLiveVideoActivity(this)
-        }
     }
 
     override fun onDestroy() {
