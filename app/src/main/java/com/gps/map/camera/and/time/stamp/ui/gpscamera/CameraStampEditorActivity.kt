@@ -53,6 +53,8 @@ import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.GoogleMap
 import com.google.android.gms.maps.MapView
 import com.google.android.gms.maps.OnMapReadyCallback
+import kotlin.math.max
+import kotlin.math.roundToInt
 import com.google.android.gms.maps.model.LatLng
 import com.google.android.gms.maps.model.MarkerOptions
 import com.gps.map.camera.and.time.stamp.ads.AdRemoteConfig
@@ -87,6 +89,7 @@ class CameraStampEditorActivity : AppCompatActivity(), OnMapReadyCallback {
     private lateinit var mapView: MapView
     private lateinit var mapCard: FrameLayout
     private lateinit var mapPreview: ImageView
+    private lateinit var addImagePlaceholder: ImageView
     private lateinit var mapFallback: TextView
     private lateinit var changeImageOverlay: View
     private lateinit var stampPanel: View
@@ -111,6 +114,10 @@ class CameraStampEditorActivity : AppCompatActivity(), OnMapReadyCallback {
     private var photoZoom = 1f
     private var photoOffsetX = 0f
     private var photoOffsetY = 0f
+    // The Saving screen is a render of mediaFrame. Keep the final bitmap at
+    // that same aspect ratio so the photo and stamp never change shape when
+    // the asynchronous high-resolution export replaces the preview.
+    private var exportAspectRatio: Float? = null
     private var mapCardBoundsFraction: RectF? = null
     private var mapCardVisibleForExport = false
     private var defaultMapPositionApplied = false
@@ -133,19 +140,22 @@ class CameraStampEditorActivity : AppCompatActivity(), OnMapReadyCallback {
     private val toolsCameraMode: Boolean
         get() = intent.getBooleanExtra(CameraActivity.EXTRA_TOOLS_CAMERA, false)
     private val savedPreferences by lazy { AppSharedPreferencesApp(applicationContext) }
-    private val stampImagePicker = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        if (result.resultCode == RESULT_OK) {
-            result.data?.getStringExtra(SmallImagePickerActivity.EXTRA_PHOTO_URI)
-                ?.let { replaceStampImage(Uri.parse(it)) }
-        }
-    }
     private val fullscreenPreviewLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == RESULT_OK) saveEditedPhoto()
     }
     private val galleryPicker = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        uri?.let(::replaceStampImage)
+        val previousTabs = selectionBeforePhotoPicker
+            ?: setOf(R.id.editor_tab_details, R.id.editor_tab_map)
+        if (uri != null) {
+            replaceStampImage(uri)
+            // A replacement image keeps the Details template visible, but
+            // turns off the standalone Map control. The user can enable Map
+            // again explicitly afterward.
+            restoreSelectedTabs(setOf(R.id.editor_tab_details))
+        } else {
+            restoreSelectedTabs(previousTabs)
+        }
         if (hasPhotoPickerSelectionSnapshot) {
-            restoreSelectedTabs(selectionBeforePhotoPicker)
             selectionBeforePhotoPicker = null
             hasPhotoPickerSelectionSnapshot = false
         }
@@ -188,6 +198,7 @@ class CameraStampEditorActivity : AppCompatActivity(), OnMapReadyCallback {
         mapView = findViewById(R.id.editor_map_view)
         mapCard = findViewById(R.id.editor_map_card)
         mapPreview = findViewById(R.id.editor_map_image)
+        addImagePlaceholder = findViewById(R.id.editor_add_image_placeholder)
         changeImageOverlay = findViewById(R.id.editor_change_image_overlay)
         enablePinchAndDrag(photoView, photoView)
         // Keep the gesture surface on the visible snapshot, but transform the
@@ -260,13 +271,15 @@ class CameraStampEditorActivity : AppCompatActivity(), OnMapReadyCallback {
         }
         findViewById<TextView>(R.id.editor_tab_location).setOnClickListener { toggleLocationDetails() }
         findViewById<TextView>(R.id.editor_tab_photo).setOnClickListener {
-            selectionBeforePhotoPicker = selectedTabIds.toSet()
-            hasPhotoPickerSelectionSnapshot = true
-            setSelectedTab(R.id.editor_tab_photo)
-           // showChangeImageMode()
-            galleryPicker.launch("image/*")
+            rememberTabsBeforePhotoPicker()
+            showChangeImageMode()
         }
         changeImageOverlay.setOnClickListener {
+            rememberTabsBeforePhotoPicker()
+            launchStampImagePicker()
+        }
+        addImagePlaceholder.setOnClickListener {
+            rememberTabsBeforePhotoPicker()
             launchStampImagePicker()
         }
         loadAddress()
@@ -351,11 +364,11 @@ class CameraStampEditorActivity : AppCompatActivity(), OnMapReadyCallback {
             }
             val previous = (mapPreview.drawable as? BitmapDrawable)?.bitmap
             latestMapBitmap = bitmap
-            if (useLiveMapInTemplate && !swappedImages) mapPreview.setImageBitmap(bitmap)
+            if (stampImageUri == null && !swappedImages) mapPreview.setImageBitmap(bitmap)
             mapPreview.visibility = View.VISIBLE
-            if (useLiveMapInTemplate && !swappedImages) {
-                templateOverlay.setFloatingImageBitmap(bitmap)
-            }
+            // The template stamp always uses the live map. The floating card
+            // may independently show a user-selected image.
+            templateOverlay.setFloatingImageBitmap(bitmap)
             if (previous != null && previous !== bitmap && !previous.isRecycled) previous.recycle()
         }
     }
@@ -470,10 +483,9 @@ class CameraStampEditorActivity : AppCompatActivity(), OnMapReadyCallback {
         val customization = stampCustomization ?: StampCustomizationStore.read(this).also {
             stampCustomization = it
         }
-        // GPS Camera uses the movable map card as its map presentation. The
-        // template's optional map slot is a separate, small decoration and
-        // must not replace the card in the editor or saved photo.
-        templateOverlay.setCustomization(customization.copy(showMapIcon = false))
+        // Keep the template map enabled independently from the movable card.
+        // Replacing the floating image must not remove the map from the stamp.
+        templateOverlay.setCustomization(customization.copy(showMapIcon = true))
         templateOverlay.setRenderData(
             StampRenderData(
                 address = address.ifBlank { getString(R.string.address_loading) },
@@ -486,6 +498,7 @@ class CameraStampEditorActivity : AppCompatActivity(), OnMapReadyCallback {
     }
 
     private fun replacePhoto(uri: Uri) {
+        hideAddImagePlaceholder()
         sourcePhotoUri = uri
         stampImageUri = null
         swappedImages = false
@@ -500,21 +513,26 @@ class CameraStampEditorActivity : AppCompatActivity(), OnMapReadyCallback {
     }
 
     private fun replaceStampImage(uri: Uri) {
+        hideAddImagePlaceholder()
         stampImageUri = uri
         swappedImages = false
-        useLiveMapInTemplate = false
+        useLiveMapInTemplate = true
         photoView.setImageURI(sourcePhotoUri)
-        mapView.visibility = if (mapEnabled) View.VISIBLE else View.GONE
+        mapView.visibility = View.GONE
+        // Keep the floating card visible, but replace its map content with
+        // the selected image while the Map toggle remains off.
         mapCardVisible = true
         updateStandaloneMapVisibility()
         showStampImagePreview()
-        loadTemplateFloatingImage(uri)
+        mapFallback.visibility = View.GONE
         changeImageOverlay.visibility = View.GONE
+        refreshTemplateOverlay()
         findViewById<TextView>(R.id.editor_drag_hint).apply {
             text = getString(R.string.small_image_updated)
             setTextColor(0xFF9BE2C8.toInt())
         }
-        setSelectedTab(R.id.editor_tab_details)
+        // Replacing the floating image must not toggle Details. The template
+        // visibility and Details icon are controlled only by the Details tab.
     }
 
     private fun chooseStampPosition() {
@@ -618,27 +636,35 @@ class CameraStampEditorActivity : AppCompatActivity(), OnMapReadyCallback {
     }
 
     private fun toggleMap() {
+        hideAddImagePlaceholder()
         changeImageOverlay.visibility = View.GONE
-        if (mapCardVisible) {
+        val mapTabEnabled = R.id.editor_tab_map in selectedTabIds
+        if (mapTabEnabled) {
             mapCardVisible = false
+            mapView.visibility = View.GONE
+            mapPreview.visibility = View.GONE
             updateStandaloneMapVisibility()
-            setSelectedTab(R.id.editor_tab_map)
+            setTabEnabled(R.id.editor_tab_map, false)
             return
         }
 
         mapCardVisible = true
         swappedImages = false
         useLiveMapInTemplate = true
+        // Returning to Map mode discards the replacement image and restores
+        // the live floating map card.
+        stampImageUri = null
         photoView.setImageURI(sourcePhotoUri)
         mapView.visibility = if (mapEnabled) View.VISIBLE else View.GONE
         updateStandaloneMapVisibility()
         mapFallback.visibility = View.GONE
         showCurrentLocationMapPreview()
         updateTemplateFloatingImage()
-        setSelectedTab(R.id.editor_tab_map)
+        setTabEnabled(R.id.editor_tab_map, true)
     }
 
     private fun toggleSwappedImages() {
+        hideAddImagePlaceholder()
         changeImageOverlay.visibility = View.GONE
         swappedImages = !swappedImages
         if (swappedImages) {
@@ -667,18 +693,27 @@ class CameraStampEditorActivity : AppCompatActivity(), OnMapReadyCallback {
     }
 
     private fun showChangeImageMode() {
+        // Remove the floating map card while the user chooses a replacement.
+        // The template stamp remains visible and continues to use its map.
+        mapCardVisible = false
+        mapView.visibility = View.GONE
+        mapPreview.visibility = View.GONE
+        mapFallback.visibility = View.GONE
+        mapCard.background = null
+        mapCard.visibility = View.VISIBLE
+        mapCard.alpha = 1f
+        mapCard.isClickable = false
+        changeImageOverlay.visibility = View.GONE
+        addImagePlaceholder.visibility = View.VISIBLE
         swappedImages = false
         photoView.setImageURI(sourcePhotoUri)
-        mapView.visibility = if (mapEnabled) View.VISIBLE else View.GONE
-        mapCardVisible = true
-        updateStandaloneMapVisibility()
-        showStampImagePreview()
-        if (mapCard.visibility == View.VISIBLE) {
-            changeImageOverlay.visibility = View.VISIBLE
-        } else {
-            launchStampImagePicker()
-        }
         setSelectedTab(R.id.editor_tab_photo)
+    }
+
+    private fun hideAddImagePlaceholder() {
+        if (!::addImagePlaceholder.isInitialized) return
+        addImagePlaceholder.visibility = View.GONE
+        mapCard.background = ContextCompat.getDrawable(this, R.drawable.bg_preview_photo_card)
     }
 
     private fun openFullscreenPreview() {
@@ -769,6 +804,7 @@ class CameraStampEditorActivity : AppCompatActivity(), OnMapReadyCallback {
     }
 
     private fun showDetailsMode() {
+        hideAddImagePlaceholder()
         templateVisible = !templateVisible
         templateOverlay.visibility =
             if (templateVisible) View.VISIBLE else View.GONE
@@ -806,15 +842,20 @@ class CameraStampEditorActivity : AppCompatActivity(), OnMapReadyCallback {
     }
 
     private fun launchStampImagePicker() {
-        stampImagePicker.launch(Intent(this, SmallImagePickerActivity::class.java))
+        // Use the Android system picker for a single replacement image.
+        galleryPicker.launch("image/*")
+    }
+
+    private fun rememberTabsBeforePhotoPicker() {
+        if (!hasPhotoPickerSelectionSnapshot) {
+            selectionBeforePhotoPicker = selectedTabIds.toSet()
+            hasPhotoPickerSelectionSnapshot = true
+        }
     }
 
     private fun updateTemplateFloatingImage() {
-        when {
-            swappedImages -> loadTemplateFloatingImage(sourcePhotoUri)
-            !useLiveMapInTemplate && stampImageUri != null -> loadTemplateFloatingImage(stampImageUri!!)
-            else -> templateOverlay.setFloatingImageBitmap(latestMapBitmap)
-        }
+        // This bitmap belongs to the template stamp, not the movable card.
+        templateOverlay.setFloatingImageBitmap(latestMapBitmap)
     }
 
     private fun loadTemplateFloatingImage(uri: Uri) {
@@ -877,6 +918,11 @@ class CameraStampEditorActivity : AppCompatActivity(), OnMapReadyCallback {
 
     private fun setSelectedTab(selectedId: Int) {
         if (!selectedTabIds.add(selectedId)) selectedTabIds.remove(selectedId)
+        updateSelectedTabAppearance()
+    }
+
+    private fun setTabEnabled(tabId: Int, enabled: Boolean) {
+        if (enabled) selectedTabIds.add(tabId) else selectedTabIds.remove(tabId)
         updateSelectedTabAppearance()
     }
 
@@ -992,6 +1038,9 @@ class CameraStampEditorActivity : AppCompatActivity(), OnMapReadyCallback {
     }
 
     private fun captureEditorTransforms() {
+        if (mediaFrame.width > 0 && mediaFrame.height > 0) {
+            exportAspectRatio = mediaFrame.width.toFloat() / mediaFrame.height.toFloat()
+        }
         if (photoView.width > 0 && photoView.height > 0) {
             photoZoom = photoView.scaleX
             photoOffsetX = photoView.translationX / photoView.width
@@ -1133,38 +1182,24 @@ class CameraStampEditorActivity : AppCompatActivity(), OnMapReadyCallback {
     }
 
     private fun drawStamp(photo: Bitmap, mapBitmap: Bitmap?): Bitmap {
-        val result = photo.copy(Bitmap.Config.ARGB_8888, true) ?: error("Could not create stamp canvas")
+        val (outputWidth, outputHeight) = exportDimensions(photo)
+        val result = Bitmap.createBitmap(outputWidth, outputHeight, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(result)
-        if (photoZoom != 1f || photoOffsetX != 0f || photoOffsetY != 0f) {
-            val photoPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-            val centerX = photo.width / 2f
-            val centerY = photo.height / 2f
-            canvas.drawColor(Color.BLACK)
-            canvas.save()
-            canvas.translate(centerX + photoOffsetX * photo.width, centerY + photoOffsetY * photo.height)
-            canvas.scale(photoZoom, photoZoom)
-            canvas.translate(-centerX, -centerY)
-            canvas.drawBitmap(photo, 0f, 0f, photoPaint)
-            canvas.restore()
+        drawPhotoToExportFrame(canvas, photo, outputWidth, outputHeight)
+        val scale = maxOf(1f, result.width / 1080f)
+        val templateImageBitmap = mapBitmap ?: latestMapBitmap
+        val floatingMapBitmap = if (!swappedImages && stampImageUri != null) {
+            decodePhotoWithOrientation(stampImageUri!!)
+        } else {
+            mapBitmap ?: latestMapBitmap
         }
-        val scale = maxOf(1f, photo.width / 1080f)
-        val templateImageBitmap = when {
-            swappedImages -> decodePhotoWithOrientation(sourcePhotoUri)
-            !useLiveMapInTemplate && stampImageUri != null -> decodePhotoWithOrientation(stampImageUri!!)
-            else -> mapBitmap ?: latestMapBitmap
-        }
-        val floatingMapBitmap = mapBitmap ?: latestMapBitmap
-        if (locationPillVisible) drawLocationPill(canvas, photo)
+        if (locationPillVisible) drawLocationPill(canvas, result)
         if (templateVisible) {
             val customization = stampCustomization ?: StampCustomizationStore.read(this)
-            val renderedCustomization = if (mapCardVisibleForExport && !toolsCameraMode) {
-                customization.copy(showMapIcon = false)
-            } else {
-                customization
-            }
+            val renderedCustomization = customization.copy(showMapIcon = true)
             StampRenderer.draw(
                 canvas = canvas,
-                bounds = RectF(0f, 0f, photo.width.toFloat(), photo.height.toFloat()),
+                bounds = RectF(0f, 0f, result.width.toFloat(), result.height.toFloat()),
                 settings = renderedCustomization,
                 data = StampRenderData(
                     address = address
@@ -1179,25 +1214,24 @@ class CameraStampEditorActivity : AppCompatActivity(), OnMapReadyCallback {
                     capturedAtText = capturedAt.takeIf { it.isNotBlank() },
                     weather = if (customization.showWeather) weatherSnapshot?.uiText else null
                 ),
-                // The template's map/image slot is the same floating image
-                // used by Swap and Change Image. Do not force it back to the
-                // live map when the user selected a replacement image.
-                map = templateImageBitmap ?: mapBitmap
+                // The template's map slot is independent from the floating
+                // card and always uses the live map snapshot.
+                map = templateImageBitmap
             )
         }
         // The editor's map card is a sibling drawn above the media frame and
         // therefore above the template overlay. Draw it last so a map dragged
         // over the stamp is preserved in the saved photo exactly as previewed.
         if (floatingMapBitmap != null && mapCardVisibleForExport) {
-            val mapWidth = photo.width * 0.38f
+            val mapWidth = result.width * 0.38f
             val mapHeight = mapWidth * 1.05f
             val savedBounds = mapCardBoundsFraction
             val mapRect = if (savedBounds != null) {
-                RectF(savedBounds.left * photo.width, savedBounds.top * photo.height,
-                    savedBounds.right * photo.width, savedBounds.bottom * photo.height)
+                RectF(savedBounds.left * result.width, savedBounds.top * result.height,
+                    savedBounds.right * result.width, savedBounds.bottom * result.height)
             } else {
-                RectF((photo.width - mapWidth) / 2f, photo.height * 0.39f,
-                    (photo.width + mapWidth) / 2f, photo.height * 0.39f + mapHeight)
+                RectF((result.width - mapWidth) / 2f, result.height * 0.39f,
+                    (result.width + mapWidth) / 2f, result.height * 0.39f + mapHeight)
             }
             val clip = Path().apply { addRoundRect(mapRect, 28f * scale, 28f * scale, Path.Direction.CW) }
             canvas.save()
@@ -1209,7 +1243,49 @@ class CameraStampEditorActivity : AppCompatActivity(), OnMapReadyCallback {
             templateImageBitmap !== latestMapBitmap && !templateImageBitmap.isRecycled) {
             templateImageBitmap.recycle()
         }
+        if (floatingMapBitmap != null && floatingMapBitmap !== mapBitmap &&
+            floatingMapBitmap !== latestMapBitmap && floatingMapBitmap !== templateImageBitmap &&
+            !floatingMapBitmap.isRecycled) {
+            floatingMapBitmap.recycle()
+        }
         return result
+    }
+
+    private fun exportDimensions(photo: Bitmap): Pair<Int, Int> {
+        val aspectRatio = exportAspectRatio
+            ?.takeIf { it.isFinite() && it > 0f }
+            ?: photo.width.toFloat() / photo.height.toFloat()
+        val maxDimension = 3200
+        return if (aspectRatio >= 1f) {
+            maxDimension to (maxDimension / aspectRatio).roundToInt().coerceAtLeast(1)
+        } else {
+            (maxDimension * aspectRatio).roundToInt().coerceAtLeast(1) to maxDimension
+        }
+    }
+
+    /** Draw the same center-cropped content that editor_photo shows. */
+    private fun drawPhotoToExportFrame(
+        canvas: Canvas,
+        photo: Bitmap,
+        outputWidth: Int,
+        outputHeight: Int
+    ) {
+        val coverScale = max(
+            outputWidth.toFloat() / photo.width.toFloat(),
+            outputHeight.toFloat() / photo.height.toFloat()
+        ) * photoZoom.coerceAtLeast(1f)
+        val drawnWidth = photo.width * coverScale
+        val drawnHeight = photo.height * coverScale
+        val left = (outputWidth - drawnWidth) / 2f + photoOffsetX * outputWidth
+        val top = (outputHeight - drawnHeight) / 2f + photoOffsetY * outputHeight
+        val destination = RectF(left, top, left + drawnWidth, top + drawnHeight)
+        canvas.drawColor(Color.BLACK)
+        canvas.drawBitmap(
+            photo,
+            null,
+            destination,
+            Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        )
     }
 
     private fun drawLocationPill(canvas: Canvas, photo: Bitmap) {

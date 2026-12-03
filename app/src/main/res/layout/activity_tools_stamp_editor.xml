@@ -261,6 +261,17 @@
                 android:contentDescription="@string/tab_change_image"
                 android:src="@drawable/ic_change_image" />
         </FrameLayout>
+
+        <ImageView
+            android:id="@+id/editor_add_image_placeholder"
+            android:layout_width="56dp"
+            android:layout_height="56dp"
+            android:layout_gravity="center"
+            android:clickable="true"
+            android:contentDescription="@string/tab_change_image"
+            android:focusable="true"
+            android:src="@drawable/ic_add_image"
+            android:visibility="gone" />
     </FrameLayout>
 
     <LinearLayout

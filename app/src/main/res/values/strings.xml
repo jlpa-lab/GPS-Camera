@@ -115,6 +115,9 @@
     <string name="widget_world_view_summary">See live location worldwide</string>
     <string name="widget_live_videos_summary">Watch places live</string>
     <string name="widget_view_now">View now</string>
+    <string name="widget_view_more">View more</string>
+    <string name="widget_add_action">Add widget</string>
+    <string name="widget_carousel_hint">Swipe to preview all three widgets</string>
     <string name="widget_earth_view">Earth view</string>
     <string name="widget_map_view">Map view</string>
     <string name="widget_count">3 collections</string>
@@ -130,6 +133,7 @@
     <string name="widget_trending_view">Trending View</string>
     <string name="widget_trending_view_description">Find popular places to explore</string>
     <string name="widget_add_unavailable">This device cannot show the Add Widget dialog.</string>
+    <string name="widget_already_added">This widget is already added.</string>
     <string name="settings_coming_soon_description">App preferences and account settings will be available here.</string>
     <string name="settings_title">Settings</string>
     <string name="settings_appearance">Appearance</string>

@@ -35,192 +35,340 @@
                 android:textColor="@color/primary_text_color"
                 android:textSize="24sp" />
 
-            <TextView
-                android:id="@+id/widget_add_button"
-                android:layout_width="44dp"
-                android:layout_height="44dp"
-                android:background="@drawable/bg_widget_add_button"
-                android:clickable="true"
-                android:contentDescription="@string/widget_add_to_home_title"
-                android:focusable="true"
-                android:fontFamily="@font/poppins_regular"
-                android:gravity="center"
-                android:text="+"
-                android:textColor="@color/white"
-                android:textSize="30sp" />
         </LinearLayout>
 
         <FrameLayout
-            android:id="@+id/widget_cards"
+            android:id="@+id/widget_live_gps_card"
             android:layout_width="match_parent"
-            android:layout_height="214dp"
+            android:layout_height="208dp"
             android:layout_marginTop="10dp"
             android:background="@drawable/bg_widget_add_panel"
+            android:clickable="true"
             android:clipToOutline="true"
-            android:padding="12dp">
+            android:focusable="true"
+            android:foreground="?android:attr/selectableItemBackground">
 
-            <LinearLayout
+            <ImageView
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
-                android:orientation="horizontal">
+                android:contentDescription="@string/widget_live_gps"
+                android:scaleType="centerCrop"
+                android:src="@drawable/home_map_view" />
 
-                <FrameLayout
-                    android:id="@+id/widget_live_gps_card"
-                    android:layout_width="0dp"
-                    android:layout_height="match_parent"
-                    android:layout_weight="0.92"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:foreground="?android:attr/selectableItemBackground">
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:background="#990C1E3C" />
 
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="match_parent"
-                        android:orientation="vertical">
+            <ImageButton
+                android:id="@+id/widget_live_add_button"
+                android:layout_width="38dp"
+                android:layout_height="38dp"
+                android:layout_gravity="top|end"
+                android:layout_marginTop="10dp"
+                android:layout_marginEnd="10dp"
+                android:background="@drawable/bg_widget_add_button"
+                android:contentDescription="@string/widget_add_action"
+                android:padding="7dp"
+                android:src="@drawable/ic_add"
+                android:tint="@color/white" />
 
-                        <LinearLayout
-                            android:layout_width="wrap_content"
-                            android:layout_height="34dp"
-                            android:background="@drawable/bg_widget_add_pill"
-                            android:gravity="center_vertical"
-                            android:orientation="horizontal"
-                            android:paddingStart="12dp"
-                            android:paddingEnd="14dp">
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="32dp"
+                android:layout_marginStart="12dp"
+                android:layout_marginTop="12dp"
+                android:background="@drawable/bg_widget_add_pill"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="10dp"
+                android:paddingEnd="12dp">
 
-                            <ImageView
-                                android:layout_width="16dp"
-                                android:layout_height="16dp"
-                                android:contentDescription="@string/widget_gps_camera"
-                                android:src="@drawable/ic_tool_location"
-                                android:tint="#B9C7D9" />
+                <ImageView
+                    android:layout_width="15dp"
+                    android:layout_height="15dp"
+                    android:contentDescription="@string/widget_gps_camera"
+                    android:src="@mipmap/ic_launcher_round" />
 
-                            <TextView
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:layout_marginStart="7dp"
-                                android:fontFamily="@font/poppins_semibold"
-                                android:text="@string/widget_gps_camera"
-                                android:textColor="@color/white"
-                                android:textSize="11sp" />
-                        </LinearLayout>
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="7dp"
+                    android:fontFamily="@font/poppins_semibold"
+                    android:text="@string/widget_gps_camera"
+                    android:textColor="@color/white"
+                    android:textSize="11sp" />
+            </LinearLayout>
 
-                        <Space
-                            android:layout_width="match_parent"
-                            android:layout_height="0dp"
-                            android:layout_weight="1" />
+            <ImageView
+                android:layout_width="54dp"
+                android:layout_height="54dp"
+                android:layout_gravity="center"
+                android:background="@drawable/bg_widget_location_marker"
+                android:contentDescription="@string/widget_my_location"
+                android:padding="13dp"
+                android:src="@drawable/ic_location_pin_white" />
 
-                        <TextView
-                            android:id="@+id/widget_tag_now"
-                            android:layout_width="96dp"
-                            android:layout_height="38dp"
-                            android:background="@drawable/bg_widget_tag_button"
-                            android:drawableEnd="@drawable/ic_arrow_right"
-                            android:drawablePadding="3dp"
-                            android:fontFamily="@font/poppins_semibold"
-                            android:gravity="center"
-                            android:paddingStart="12dp"
-                            android:paddingEnd="7dp"
-                            android:text="@string/widget_tag_now"
-                            android:textColor="@color/white"
-                            android:textSize="12sp" />
-                    </LinearLayout>
-                </FrameLayout>
+            <LinearLayout
+                android:id="@+id/widget_live_footer"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_gravity="bottom"
+                android:layout_marginStart="16dp"
+                android:layout_marginEnd="16dp"
+                android:layout_marginBottom="12dp"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/widget_live_title"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="2dp"
+                    android:layout_marginBottom="2dp"
+                    android:fontFamily="@font/poppins_semibold"
+                    android:text="@string/widget_live_gps"
+                    android:textColor="@color/white"
+                    android:textSize="13sp" />
 
                 <LinearLayout
-                    android:layout_width="0dp"
-                    android:layout_height="match_parent"
-                    android:layout_marginStart="10dp"
-                    android:layout_weight="1.08"
-                    android:orientation="vertical">
+                    android:id="@+id/widget_live_view_button"
+                    android:layout_width="match_parent"
+                    android:layout_height="48dp"
+                    android:background="@drawable/bg_widget_live_location_footer"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingStart="14dp"
+                    android:paddingEnd="6dp">
 
-                    <FrameLayout
-                        android:id="@+id/widget_world_card"
-                        android:layout_width="match_parent"
-                        android:layout_height="0dp"
+                    <TextView
+                        android:id="@+id/widget_location"
+                        android:layout_width="0dp"
+                        android:layout_height="36dp"
+                        android:background="@drawable/bg_widget_add_pill"
                         android:layout_weight="1"
-                        android:background="@drawable/bg_widget_add_tile"
-                        android:clickable="true"
-                        android:clipToOutline="true"
-                        android:focusable="true"
-                        android:foreground="?android:attr/selectableItemBackground">
+                        android:ellipsize="end"
+                        android:fontFamily="@font/poppins_semibold"
+                        android:gravity="center_vertical"
+                        android:maxLines="1"
+                        android:paddingStart="10dp"
+                        android:paddingEnd="10dp"
+                        android:text="@string/widget_my_location"
+                        android:textColor="@color/white"
+                        android:textSize="14sp" />
 
-                        <ImageView
-                            android:layout_width="match_parent"
-                            android:layout_height="match_parent"
-                            android:contentDescription="@string/widget_street_view"
-                            android:scaleType="centerCrop"
-                            android:src="@drawable/home_street_view" />
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="26dp"
-                            android:layout_gravity="center_vertical|start"
-                            android:layout_marginStart="10dp"
-                            android:background="@drawable/bg_widget_tile_label"
-                            android:fontFamily="@font/poppins_semibold"
-                            android:gravity="center"
-                            android:paddingStart="9dp"
-                            android:paddingEnd="9dp"
-                            android:text="@string/widget_street_view"
-                            android:textColor="@color/white"
-                            android:textSize="10sp" />
-
-                        <ImageView
-                            android:layout_width="22dp"
-                            android:layout_height="22dp"
-                            android:layout_gravity="center_vertical|end"
-                            android:layout_marginEnd="8dp"
-                            android:background="@drawable/bg_widget_tile_arrow"
-                            android:padding="5dp"
-                            android:src="@drawable/ic_arrow_right"
-                            android:tint="@color/white" />
-                    </FrameLayout>
-
-                    <FrameLayout
-                        android:id="@+id/widget_trending_card"
-                        android:layout_width="match_parent"
-                        android:layout_height="0dp"
-                        android:layout_marginTop="8dp"
-                        android:layout_weight="1"
-                        android:background="@drawable/bg_widget_add_tile"
-                        android:clickable="true"
-                        android:clipToOutline="true"
-                        android:focusable="true"
-                        android:foreground="?android:attr/selectableItemBackground">
-
-                        <ImageView
-                            android:layout_width="match_parent"
-                            android:layout_height="match_parent"
-                            android:contentDescription="@string/widget_live_videos"
-                            android:scaleType="centerCrop"
-                            android:src="@drawable/ic_live_video" />
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="26dp"
-                            android:layout_gravity="center_vertical|start"
-                            android:layout_marginStart="10dp"
-                            android:background="@drawable/bg_widget_tile_label"
-                            android:fontFamily="@font/poppins_semibold"
-                            android:gravity="center"
-                            android:paddingStart="9dp"
-                            android:paddingEnd="9dp"
-                            android:text="@string/widget_live_videos"
-                            android:textColor="@color/white"
-                            android:textSize="10sp" />
-
-                        <ImageView
-                            android:layout_width="22dp"
-                            android:layout_height="22dp"
-                            android:layout_gravity="center_vertical|end"
-                            android:layout_marginEnd="8dp"
-                            android:background="@drawable/bg_widget_tile_arrow"
-                            android:padding="5dp"
-                            android:src="@drawable/ic_arrow_right"
-                            android:tint="@color/white" />
-                    </FrameLayout>
+                    <TextView
+                        android:layout_width="82dp"
+                        android:layout_height="36dp"
+                        android:layout_marginStart="6dp"
+                        android:background="@drawable/bg_widget_tag_button"
+                        android:drawableEnd="@drawable/ic_arrow_right"
+                        android:drawablePadding="1dp"
+                        android:fontFamily="@font/poppins_semibold"
+                        android:gravity="center"
+                        android:paddingStart="7dp"
+                        android:paddingEnd="5dp"
+                        android:text="@string/widget_view_now"
+                        android:textColor="@color/white"
+                        android:textSize="10sp" />
                 </LinearLayout>
             </LinearLayout>
+
         </FrameLayout>
+
+        <LinearLayout
+            android:id="@+id/widget_small_cards_row"
+            android:layout_width="match_parent"
+            android:layout_height="160dp"
+            android:layout_marginTop="10dp"
+            android:orientation="horizontal">
+
+            <FrameLayout
+                android:id="@+id/widget_world_card"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_marginEnd="5dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_widget_add_panel"
+                android:clickable="true"
+                android:clipToOutline="true"
+                android:focusable="true"
+                android:foreground="?android:attr/selectableItemBackground">
+
+                <ImageButton
+                    android:id="@+id/widget_world_add_button"
+                    android:layout_width="32dp"
+                    android:layout_height="32dp"
+                    android:layout_gravity="top|end"
+                    android:layout_marginTop="8dp"
+                    android:layout_marginEnd="8dp"
+                    android:background="@drawable/bg_widget_add_button"
+                    android:contentDescription="@string/widget_add_action"
+                    android:elevation="6dp"
+                    android:padding="6dp"
+                    android:src="@drawable/ic_add"
+                    android:tint="@color/white" />
+
+                <ImageView
+                    android:id="@+id/widget_world_image"
+                    android:layout_width="match_parent"
+                    android:layout_height="112dp"
+                    android:contentDescription="@string/widget_world_view"
+                    android:scaleType="centerCrop"
+                    android:src="@drawable/home_earth_view" />
+
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="27dp"
+                    android:layout_marginStart="8dp"
+                    android:layout_marginTop="8dp"
+                    android:background="@drawable/bg_widget_add_pill"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingStart="7dp"
+                    android:paddingEnd="8dp">
+
+                    <ImageView
+                        android:layout_width="12dp"
+                        android:layout_height="12dp"
+                        android:contentDescription="@string/widget_gps_camera"
+                        android:src="@mipmap/ic_launcher_round" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="5dp"
+                        android:fontFamily="@font/poppins_semibold"
+                        android:text="@string/widget_gps_camera"
+                        android:textColor="@color/white"
+                        android:textSize="8sp" />
+                </LinearLayout>
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="start|bottom"
+                    android:layout_marginStart="12dp"
+                    android:layout_marginBottom="48dp"
+                    android:fontFamily="@font/poppins_semibold"
+                    android:text="@string/widget_world_view"
+                    android:textColor="@color/white"
+                    android:textSize="16sp" />
+
+                <TextView
+                    android:id="@+id/widget_world_view_button"
+                    android:layout_width="82dp"
+                    android:layout_height="30dp"
+                    android:layout_gravity="start|bottom"
+                    android:layout_marginStart="12dp"
+                    android:layout_marginBottom="11dp"
+                    android:background="@drawable/bg_widget_tag_button"
+                    android:clickable="true"
+                    android:drawableEnd="@drawable/ic_arrow_right"
+                    android:drawablePadding="1dp"
+                    android:focusable="true"
+                    android:fontFamily="@font/poppins_semibold"
+                    android:gravity="center"
+                    android:paddingStart="6dp"
+                    android:paddingEnd="4dp"
+                    android:text="@string/widget_view_now"
+                    android:textColor="@color/white"
+                    android:textSize="9sp" />
+            </FrameLayout>
+
+            <FrameLayout
+                android:id="@+id/widget_trending_card"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_marginStart="5dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_widget_add_panel"
+                android:clickable="true"
+                android:clipToOutline="true"
+                android:focusable="true"
+                android:foreground="?android:attr/selectableItemBackground">
+
+                <ImageButton
+                    android:id="@+id/widget_trending_add_button"
+                    android:layout_width="32dp"
+                    android:layout_height="32dp"
+                    android:layout_gravity="top|end"
+                    android:layout_marginTop="8dp"
+                    android:layout_marginEnd="8dp"
+                    android:background="@drawable/bg_widget_add_button"
+                    android:contentDescription="@string/widget_add_action"
+                    android:elevation="6dp"
+                    android:padding="6dp"
+                    android:src="@drawable/ic_add"
+                    android:tint="@color/white" />
+
+                <ImageView
+                    android:id="@+id/widget_trending_image"
+                    android:layout_width="match_parent"
+                    android:layout_height="112dp"
+                    android:contentDescription="@string/widget_trending_view"
+                    android:scaleType="centerCrop"
+                    android:src="@drawable/ic_live_video" />
+
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="27dp"
+                    android:layout_marginStart="8dp"
+                    android:layout_marginTop="8dp"
+                    android:background="@drawable/bg_widget_add_pill"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingStart="7dp"
+                    android:paddingEnd="8dp">
+
+                    <ImageView
+                        android:layout_width="12dp"
+                        android:layout_height="12dp"
+                        android:contentDescription="@string/widget_gps_camera"
+                        android:src="@mipmap/ic_launcher_round" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="5dp"
+                        android:fontFamily="@font/poppins_semibold"
+                        android:text="@string/widget_gps_camera"
+                        android:textColor="@color/white"
+                        android:textSize="8sp" />
+                </LinearLayout>
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="start|bottom"
+                    android:layout_marginStart="12dp"
+                    android:layout_marginBottom="48dp"
+                    android:fontFamily="@font/poppins_semibold"
+                    android:text="@string/widget_trending_view"
+                    android:textColor="@color/white"
+                    android:textSize="16sp" />
+
+                <TextView
+                    android:id="@+id/widget_trending_view_button"
+                    android:layout_width="82dp"
+                    android:layout_height="30dp"
+                    android:layout_gravity="start|bottom"
+                    android:layout_marginStart="12dp"
+                    android:layout_marginBottom="11dp"
+                    android:background="@drawable/bg_widget_tag_button"
+                    android:clickable="true"
+                    android:drawableEnd="@drawable/ic_arrow_right"
+                    android:drawablePadding="1dp"
+                    android:focusable="true"
+                    android:fontFamily="@font/poppins_semibold"
+                    android:gravity="center"
+                    android:paddingStart="6dp"
+                    android:paddingEnd="4dp"
+                    android:text="@string/widget_view_now"
+                    android:textColor="@color/white"
+                    android:textSize="9sp" />
+            </FrameLayout>
+        </LinearLayout>
     </LinearLayout>
 </ScrollView>

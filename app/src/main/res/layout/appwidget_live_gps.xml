@@ -2,21 +2,21 @@
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
-    android:layout_height="wrap_content"
+    android:layout_height="match_parent"
     android:background="@drawable/bg_widget_device_frame"
     android:clipToOutline="true"
-    android:padding="10dp">
+    android:padding="6dp">
 
     <FrameLayout
         android:layout_width="match_parent"
-        android:layout_height="188dp"
+        android:layout_height="match_parent"
         android:background="@drawable/bg_widget_live_card"
         android:clipToOutline="true">
 
         <ImageView
             android:id="@+id/widget_image"
             android:layout_width="match_parent"
-            android:layout_height="146dp"
+            android:layout_height="match_parent"
             android:contentDescription="@string/widget_location_preview"
             android:scaleType="centerCrop"
             android:src="@drawable/home_map_view" />
@@ -24,20 +24,19 @@
         <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="30dp"
-            android:layout_marginStart="10dp"
-            android:layout_marginTop="10dp"
+            android:layout_marginStart="6dp"
+            android:layout_marginTop="6dp"
             android:background="@drawable/bg_widget_add_pill"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingStart="10dp"
-            android:paddingEnd="12dp">
+            android:paddingStart="7dp"
+            android:paddingEnd="9dp">
 
             <ImageView
                 android:layout_width="14dp"
                 android:layout_height="14dp"
                 android:contentDescription="@string/widget_gps_camera"
-                android:src="@drawable/ic_tool_location"
-                android:tint="#B9C7D9" />
+                android:src="@mipmap/ic_launcher_round" />
 
             <TextView
                 android:layout_width="wrap_content"
@@ -46,48 +45,100 @@
                 android:fontFamily="@font/poppins_semibold"
                 android:text="@string/widget_gps_camera"
                 android:textColor="@color/white"
-                android:textSize="11sp" />
+                android:textSize="10sp" />
         </LinearLayout>
 
         <ImageView
-            android:layout_width="54dp"
-            android:layout_height="54dp"
+            android:layout_width="52dp"
+            android:layout_height="52dp"
             android:layout_gravity="center"
             android:background="@drawable/bg_widget_location_marker"
             android:contentDescription="@string/widget_my_location"
-            android:padding="13dp"
+            android:padding="12dp"
             android:src="@drawable/ic_location_pin_white" />
 
         <LinearLayout
             android:id="@+id/widget_action"
             android:layout_width="match_parent"
-            android:layout_height="56dp"
+            android:layout_height="wrap_content"
             android:layout_gravity="bottom"
-            android:layout_marginStart="8dp"
-            android:layout_marginEnd="8dp"
-            android:layout_marginBottom="8dp"
-            android:background="@drawable/bg_widget_device_footer"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:paddingStart="14dp"
-            android:paddingEnd="12dp">
+            android:layout_marginStart="2dp"
+            android:layout_marginEnd="2dp"
+            android:layout_marginBottom="6dp"
+            android:orientation="vertical">
 
-            <TextView
-                android:id="@+id/widget_location"
-                android:layout_width="0dp"
+            <LinearLayout
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:fontFamily="@font/poppins_semibold"
-                android:text="@string/widget_my_location"
-                android:textColor="@color/primary_text_color"
-                android:textSize="16sp" />
+                android:layout_marginStart="2dp"
+                android:layout_marginBottom="4dp"
+                android:background="@drawable/bg_widget_add_pill"
+                android:orientation="vertical"
+                android:paddingStart="12dp"
+                android:paddingTop="5dp"
+                android:paddingEnd="12dp"
+                android:paddingBottom="5dp">
 
-            <ImageView
-                android:layout_width="24dp"
-                android:layout_height="24dp"
-                android:contentDescription="@string/widget_my_location"
-                android:src="@drawable/ic_arrow_right"
-                android:tint="#7BA9DE" />
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="@font/poppins_semibold"
+                    android:text="@string/widget_live_gps"
+                    android:textColor="@color/white"
+                    android:textSize="12sp" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="1dp"
+                    android:fontFamily="@font/poppins_regular"
+                    android:maxLines="1"
+                    android:text="@string/widget_live_gps_description"
+                    android:textColor="@color/white"
+                    android:textSize="9sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:background="@drawable/bg_widget_live_location_footer"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="8dp"
+                android:paddingEnd="6dp">
+
+                <TextView
+                    android:id="@+id/widget_location"
+                    android:layout_width="0dp"
+                    android:layout_height="36dp"
+                    android:background="@drawable/bg_widget_add_pill"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:fontFamily="@font/poppins_semibold"
+                    android:gravity="center_vertical"
+                    android:maxLines="1"
+                    android:paddingStart="10dp"
+                    android:paddingEnd="10dp"
+                    android:text="@string/widget_my_location"
+                    android:textColor="@color/white"
+                    android:textSize="14sp" />
+
+                <TextView
+                    android:id="@+id/widget_carousel_view"
+                    android:layout_width="82dp"
+                    android:layout_height="36dp"
+                    android:layout_marginStart="6dp"
+                    android:background="@drawable/bg_widget_tag_button"
+                    android:drawableEnd="@drawable/ic_arrow_right"
+                    android:drawablePadding="1dp"
+                    android:fontFamily="@font/poppins_semibold"
+                    android:gravity="center"
+                    android:paddingStart="7dp"
+                    android:paddingEnd="5dp"
+                    android:text="@string/widget_view_now"
+                    android:textColor="@color/white"
+                    android:textSize="10sp" />
+            </LinearLayout>
         </LinearLayout>
     </FrameLayout>
 </FrameLayout>

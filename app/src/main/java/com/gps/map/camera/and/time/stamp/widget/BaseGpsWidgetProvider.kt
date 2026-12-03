@@ -15,7 +15,6 @@ import android.net.Uri
 import android.os.SystemClock
 import android.widget.RemoteViews
 import com.gps.map.camera.and.time.stamp.R
-import com.gps.map.camera.and.time.stamp.ui.splash.SplashActivity
 import com.gps.map.camera.and.time.stamp.utils.location.GpsLocationProvider
 import java.net.HttpURLConnection
 import java.net.URL
@@ -76,8 +75,9 @@ abstract class BaseGpsWidgetProvider : AppWidgetProvider() {
             }
             locationText?.let { setTextViewText(R.id.widget_location, it) }
 
-            // Launcher-widget taps enter the same splash/interstitial flow as in-app taps.
-            val action = Intent(context, SplashActivity::class.java).apply {
+            // Decide between cold-start Splash and background Welcome Back at
+            // the moment the user taps, not when the widget is refreshed.
+            val action = Intent(context, WidgetEntryActivity::class.java).apply {
                 putExtra(WidgetFlow.EXTRA_WIDGET_TYPE, widgetType)
                 putExtra(WidgetFlow.EXTRA_FROM_DEVICE_WIDGET, true)
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)

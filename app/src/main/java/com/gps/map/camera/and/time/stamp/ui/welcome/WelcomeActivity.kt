@@ -62,7 +62,11 @@ class WelcomeActivity : AppCompatActivity() {
         // the hardware back button.
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                continueFromWelcome()
+                if (isFromDeviceWidget()) {
+                    finishAndRemoveTask()
+                } else {
+                    continueFromWelcome()
+                }
             }
         })
 
@@ -114,17 +118,12 @@ class WelcomeActivity : AppCompatActivity() {
     }
 
     private fun openWidgetTargetOrFinish() {
-        when (intent.getStringExtra(WidgetFlow.EXTRA_WIDGET_TYPE).orEmpty()) {
-            WidgetFlow.LIVE_GPS -> Routes.startMapViewActivity(this)
-            WidgetFlow.WORLD_VIEW -> Routes.startEarthViewActivity(this)
-            WidgetFlow.TRENDING_VIEW -> Routes.startLiveVideoActivity(this)
-            else -> {
-                finish()
-                return
-            }
-        }
-        finish()
+        val widgetType = intent.getStringExtra(WidgetFlow.EXTRA_WIDGET_TYPE).orEmpty()
+        if (!Routes.startWidgetTargetActivity(this, widgetType)) finishAndRemoveTask()
     }
+
+    private fun isFromDeviceWidget(): Boolean =
+        intent.getBooleanExtra(WidgetFlow.EXTRA_FROM_DEVICE_WIDGET, false)
 }
 
 

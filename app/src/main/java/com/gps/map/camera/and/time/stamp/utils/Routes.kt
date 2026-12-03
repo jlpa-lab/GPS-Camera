@@ -89,6 +89,44 @@ object Routes {
     fun startLiveVideoActivity(fromActivity: Activity) =
         fromActivity.launch(LiveVideoActivity::class.java)
 
+    fun startWidgetTargetActivity(fromActivity: Activity, widgetType: String): Boolean {
+        val target = when (widgetType) {
+            WidgetFlow.LIVE_GPS -> {
+                if (LocationDisabledDialog.showIfLocationDisabled(fromActivity)) return false
+                MapViewActivity::class.java
+            }
+            WidgetFlow.WORLD_VIEW -> {
+                if (LocationDisabledDialog.showIfLocationDisabled(fromActivity)) return false
+                EarthViewActivity::class.java
+            }
+            WidgetFlow.TRENDING_VIEW -> LiveVideoActivity::class.java
+            else -> return false
+        }
+
+        val targetIntent = Intent(fromActivity, target)
+        val fromDeviceWidget = fromActivity.intent.getBooleanExtra(
+            WidgetFlow.EXTRA_FROM_DEVICE_WIDGET,
+            false,
+        )
+
+        if (fromDeviceWidget && (fromActivity is SplashActivity || fromActivity is WelcomeActivity)) {
+            // A launcher tap starts Splash/Welcome in a task that has no Home
+            // activity underneath it. Put Home below the selected feature so
+            // Back returns inside the app instead of returning to the launcher.
+            fromActivity.startActivities(
+                arrayOf(
+                    Intent(fromActivity, MainActivity::class.java),
+                    targetIntent,
+                )
+            )
+            fromActivity.finish()
+        } else {
+            // In-app widget previews keep the normal MainActivity back stack.
+            fromActivity.startActivity(targetIntent)
+        }
+        return true
+    }
+
     private fun Activity.launchLocationFeature(target: Class<*>) {
         if (LocationDisabledDialog.showIfLocationDisabled(this)) return
         launch(target)
