@@ -107,6 +107,16 @@
     <string name="home_nav_settings">Settings</string>
     <string name="coming_soon_title">Coming soon</string>
     <string name="widget_title">Widget</string>
+    <string name="widget_add_to_home_title">Add widget to home</string>
+    <string name="widget_gps_camera">GPS CAMERA</string>
+    <string name="widget_street_view">Street View</string>
+    <string name="widget_live_videos">Live Videos</string>
+    <string name="widget_tag_now">Tag now</string>
+    <string name="widget_world_view_summary">See live location worldwide</string>
+    <string name="widget_live_videos_summary">Watch places live</string>
+    <string name="widget_view_now">View now</string>
+    <string name="widget_earth_view">Earth view</string>
+    <string name="widget_map_view">Map view</string>
     <string name="widget_count">3 collections</string>
     <string name="widget_subtitle">Explore places through curated views.</string>
     <string name="widget_location_preview">Location preview</string>

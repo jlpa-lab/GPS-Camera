@@ -42,6 +42,7 @@ import com.gps.map.camera.and.time.stamp.service.LocationSharingCoordinator
 import com.gps.map.camera.and.time.stamp.bases.ConsentHandler
 import com.gps.map.camera.and.time.stamp.databinding.ActivitySplashBinding
 import com.gps.map.camera.and.time.stamp.ui.uninstall.ShortcutManager
+import com.gps.map.camera.and.time.stamp.ui.welcome.WelcomeActivity
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.gps.map.camera.and.time.stamp.utils.Routes
 import com.gps.map.camera.and.time.stamp.widget.WidgetFlow
@@ -393,7 +394,7 @@ class SplashActivity : AppCompatActivity() , RemoteConfigUtils.Listener {
             intent.getStringExtra(WidgetFlow.EXTRA_WIDGET_TYPE) != null -> {
                 val widgetType = intent.getStringExtra(WidgetFlow.EXTRA_WIDGET_TYPE).orEmpty()
                 if (intent.getBooleanExtra(WidgetFlow.EXTRA_FROM_DEVICE_WIDGET, false)) {
-                    openWidgetFeature(widgetType)
+                    openWidgetWelcome(widgetType)
                 } else {
                     beginInAppWidgetFlow(widgetType)
                     return
@@ -407,6 +408,13 @@ class SplashActivity : AppCompatActivity() , RemoteConfigUtils.Listener {
             else -> Routes.startMainActivity(this)
         }
        finish()
+    }
+
+    private fun openWidgetWelcome(widgetType: String) {
+        startActivity(Intent(this, WelcomeActivity::class.java).apply {
+            putExtra(WidgetFlow.EXTRA_WIDGET_TYPE, widgetType)
+            putExtra(WidgetFlow.EXTRA_FROM_DEVICE_WIDGET, true)
+        })
     }
 
     private fun beginInAppWidgetFlow(widgetType: String) {

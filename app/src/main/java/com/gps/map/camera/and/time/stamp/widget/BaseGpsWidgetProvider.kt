@@ -66,7 +66,9 @@ abstract class BaseGpsWidgetProvider : AppWidgetProvider() {
         mapBitmap: Bitmap? = null
     ) {
         val views = RemoteViews(context.packageName, widgetLayout).apply {
-            setTextViewText(R.id.widget_title, context.getString(widgetTitle))
+            if (widgetType != WidgetFlow.LIVE_GPS) {
+                setTextViewText(R.id.widget_title, context.getString(widgetTitle))
+            }
             if (mapBitmap != null) {
                 setImageViewBitmap(R.id.widget_image, mapBitmap)
             } else {
@@ -193,9 +195,9 @@ abstract class BaseGpsWidgetProvider : AppWidgetProvider() {
 
 class LiveGpsWidgetProvider : BaseGpsWidgetProvider() {
     override val widgetLayout = R.layout.appwidget_live_gps
-    override val widgetTitle = R.string.widget_live_gps
     override val widgetImage = R.drawable.home_map_view
     override val widgetType = WidgetFlow.LIVE_GPS
+    override val widgetTitle = R.string.widget_live_gps
 }
 
 class WorldViewWidgetProvider : BaseGpsWidgetProvider() {

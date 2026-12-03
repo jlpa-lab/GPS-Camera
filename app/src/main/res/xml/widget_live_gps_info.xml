@@ -2,6 +2,7 @@
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/widget_live_gps_description"
     android:initialLayout="@layout/appwidget_live_gps"
+    android:previewLayout="@layout/appwidget_live_gps"
     android:minHeight="208dp"
     android:minWidth="250dp"
     android:previewImage="@drawable/home_map_view"

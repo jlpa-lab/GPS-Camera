@@ -16,6 +16,8 @@ import com.gps.map.camera.and.time.stamp.ads.AdsManager
 import com.gps.map.camera.and.time.stamp.ads.bindNativeAdSlot
 import com.gps.map.camera.and.time.stamp.app.AppConstants
 import com.gps.map.camera.and.time.stamp.localization.LocaleManager
+import com.gps.map.camera.and.time.stamp.utils.Routes
+import com.gps.map.camera.and.time.stamp.widget.WidgetFlow
 
 /** Welcome Back screen displayed after returning from the background. */
 class WelcomeActivity : AppCompatActivity() {
@@ -106,7 +108,22 @@ class WelcomeActivity : AppCompatActivity() {
     private fun continueFromWelcome() {
         if (navigationInProgress || isFinishing || isDestroyed) return
         navigationInProgress = true
-        AdsManager.showInterWelcome(this) { finish() }
+        AdsManager.showInterWelcome(this) {
+            openWidgetTargetOrFinish()
+        }
+    }
+
+    private fun openWidgetTargetOrFinish() {
+        when (intent.getStringExtra(WidgetFlow.EXTRA_WIDGET_TYPE).orEmpty()) {
+            WidgetFlow.LIVE_GPS -> Routes.startMapViewActivity(this)
+            WidgetFlow.WORLD_VIEW -> Routes.startEarthViewActivity(this)
+            WidgetFlow.TRENDING_VIEW -> Routes.startLiveVideoActivity(this)
+            else -> {
+                finish()
+                return
+            }
+        }
+        finish()
     }
 }
 
