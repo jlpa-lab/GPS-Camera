@@ -1,4 +1,4 @@
-package com.gps.map.camera.and.time.stamp.ui.camera
+package com.gps.map.camera.and.time.stamp.ui.gpscamera
 
 import android.Manifest
 import android.app.Dialog
@@ -6,6 +6,7 @@ import android.content.ContentValues
 import android.content.ContentUris
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.ColorStateList
 import android.graphics.Color
 import android.net.Uri
 import android.os.Build
@@ -13,14 +14,18 @@ import android.os.Bundle
 import android.os.Environment
 import android.graphics.drawable.ColorDrawable
 import android.location.Geocoder
+import android.location.Location
 import android.util.Log
 import android.provider.MediaStore
 import android.provider.Settings
 import android.view.Gravity
+import android.view.OrientationEventListener
+import android.view.Surface
 import android.view.View
 import android.view.WindowManager
-import android.widget.Button
+import android.widget.FrameLayout
 import android.widget.ImageButton
+import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
@@ -39,6 +44,8 @@ import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.core.content.ContextCompat
 import androidx.exifinterface.media.ExifInterface
+import androidx.lifecycle.LiveData
+import androidx.lifecycle.Observer
 import com.gps.map.camera.and.time.stamp.R
 import com.google.android.gms.location.FusedLocationProviderClient
 import com.google.android.gms.location.LocationCallback
@@ -49,7 +56,6 @@ import com.google.android.gms.location.Priority
 import com.gps.map.camera.and.time.stamp.ads.AdRemoteConfig
 import com.gps.map.camera.and.time.stamp.ads.AdsManager
 import com.gps.map.camera.and.time.stamp.ads.banner_all
-import com.gps.map.camera.and.time.stamp.ui.gpscamera.CameraPhotoPreviewActivity
 import com.gps.map.camera.and.time.stamp.ui.stamptemplate.OpenMeteoWeather
 import com.gps.map.camera.and.time.stamp.ui.stamptemplate.StampCustomization
 import com.gps.map.camera.and.time.stamp.ui.stamptemplate.StampCustomizationStore
@@ -58,13 +64,13 @@ import com.gps.map.camera.and.time.stamp.ui.stamptemplate.StampRenderData
 import com.gps.map.camera.and.time.stamp.utils.location.LocationDisabledDialog
 import java.io.File
 import java.io.FileInputStream
-import java.io.FileOutputStream
 import java.text.DateFormat
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
+import kotlin.math.abs
 
 /** GPS capture screen. Location is optional; camera permission is required. */
 class CameraActivity : AppCompatActivity() {
@@ -96,7 +102,7 @@ class CameraActivity : AppCompatActivity() {
     private lateinit var flashButton: ImageButton
     private lateinit var captureButton: ImageButton
     private lateinit var templateOverlay: StampOverlayView
-    private lateinit var previewFrame: android.widget.FrameLayout
+    private lateinit var previewFrame: FrameLayout
     private lateinit var cameraControls: View
     private lateinit var locationClient: FusedLocationProviderClient
     private lateinit var locationRequest: LocationRequest
@@ -105,7 +111,13 @@ class CameraActivity : AppCompatActivity() {
 
     private var imageCapture: ImageCapture? = null
     private var activeCamera: Camera? = null
-    private var latestLocation: android.location.Location? = null
+    private var observedTorchState: LiveData<Int>? = null
+    private val torchStateObserver = Observer<Int> { state ->
+        setFlashIconState(state == TorchState.ON)
+    }
+    private var targetImageRotation = Surface.ROTATION_0
+    private var orientationEventListener: OrientationEventListener? = null
+    private var latestLocation: Location? = null
     private var locationAddress = ""
     private var weatherText: String? = null
     private var stampCustomization: StampCustomization? = null
@@ -178,6 +190,19 @@ class CameraActivity : AppCompatActivity() {
         cameraSelector = selectorFor(lensFacing)
        if(toolsCameraMode) { loadToolsCameraBanner()}
         cameraPreview = findViewById(R.id.camera_preview)
+        targetImageRotation = cameraPreview.display?.rotation ?: Surface.ROTATION_0
+        orientationEventListener = object : OrientationEventListener(this) {
+            override fun onOrientationChanged(orientation: Int) {
+                if (orientation == ORIENTATION_UNKNOWN) return
+                targetImageRotation = when (orientation) {
+                    in 45..134 -> Surface.ROTATION_270
+                    in 135..224 -> Surface.ROTATION_180
+                    in 225..314 -> Surface.ROTATION_90
+                    else -> Surface.ROTATION_0
+                }
+                imageCapture?.targetRotation = targetImageRotation
+            }
+        }
         cameraTitle = findViewById(R.id.camera_title)
         cameraUnavailablePanel = findViewById(R.id.camera_unavailable_panel)
         cameraUnavailableActions = findViewById(R.id.camera_unavailable_actions)
@@ -192,9 +217,9 @@ class CameraActivity : AppCompatActivity() {
         templateOverlay = StampOverlayView(this)
         previewFrame.addView(
             templateOverlay,
-            android.widget.FrameLayout.LayoutParams(
-                android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
-                android.widget.FrameLayout.LayoutParams.MATCH_PARENT
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
             )
         )
         locationStamp.visibility = View.GONE
@@ -241,12 +266,35 @@ class CameraActivity : AppCompatActivity() {
     }
     override fun onResume() {
         super.onResume()
+        orientationEventListener?.enable()
         if (::templateOverlay.isInitialized) {
             stampCustomization = StampCustomizationStore.read(this)
             refreshTemplateOverlay()
         }
         updateGalleryShortcutVisibility()
+        restoreFlashButtonPosition()
+        activeCamera?.cameraInfo?.torchState?.value?.let { state ->
+            setFlashIconState(state == TorchState.ON)
+        }
         continueIfCameraPermissionGranted()
+    }
+
+    private fun restoreFlashButtonPosition() {
+        if (!::flashButton.isInitialized) return
+        val topBar = findViewById<LinearLayout>(R.id.top_bar)
+        topBar.layoutParams = FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            dp(68),
+            Gravity.TOP
+        )
+        flashButton.layoutParams = LinearLayout.LayoutParams(dp(48), dp(48)).apply {
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        flashButton.translationX = 0f
+        flashButton.translationY = 0f
+        flashButton.rotation = 0f
+        topBar.requestLayout()
+        flashButton.requestLayout()
     }
 
     private fun updateGalleryShortcutVisibility() {
@@ -289,11 +337,18 @@ class CameraActivity : AppCompatActivity() {
     }
 
     override fun onPause() {
+        orientationEventListener?.disable()
+        activeCamera?.cameraControl?.enableTorch(false)
+        if (::flashButton.isInitialized) setFlashIconState(false)
         stopLocationUpdates()
         super.onPause()
     }
 
     override fun onDestroy() {
+        orientationEventListener?.disable()
+        orientationEventListener = null
+        observedTorchState?.removeObserver(torchStateObserver)
+        observedTorchState = null
         stopLocationUpdates()
         if (::imageExecutor.isInitialized) imageExecutor.shutdown()
         super.onDestroy()
@@ -496,14 +551,18 @@ class CameraActivity : AppCompatActivity() {
                 }
                 val captureUseCase = ImageCapture.Builder()
                     .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
-                    .setTargetRotation(cameraPreview.display?.rotation ?: android.view.Surface.ROTATION_0)
+                    .setTargetRotation(targetImageRotation)
                     .build()
 
+                observedTorchState?.removeObserver(torchStateObserver)
+                observedTorchState = null
                 provider.unbindAll()
                 activeCamera = null
                 imageCapture = null
                 activeCamera = provider.bindToLifecycle(this, cameraSelector, preview, captureUseCase)
                 imageCapture = captureUseCase
+                observedTorchState = activeCamera?.cameraInfo?.torchState
+                observedTorchState?.observe(this, torchStateObserver)
                 updateFlashAvailability()
                 showCameraAvailableState()
             } catch (_: Exception) {
@@ -548,6 +607,9 @@ class CameraActivity : AppCompatActivity() {
             activeCamera?.cameraInfo?.hasFlashUnit() == true
         flashButton.visibility = if (flashAvailable) View.VISIBLE else View.INVISIBLE
         if (!flashAvailable) activeCamera?.cameraControl?.enableTorch(false)
+        activeCamera?.cameraInfo?.torchState?.value?.let { state ->
+            setFlashIconState(state == TorchState.ON)
+        }
     }
 
     private fun toggleFlash() {
@@ -555,9 +617,13 @@ class CameraActivity : AppCompatActivity() {
         if (!camera.cameraInfo.hasFlashUnit()) return
         val turnOn = camera.cameraInfo.torchState.value != TorchState.ON
         camera.cameraControl.enableTorch(turnOn)
-        flashButton.contentDescription = getString(if (turnOn) R.string.flash_on else R.string.flash_off)
-        flashButton.imageTintList = android.content.res.ColorStateList.valueOf(
-            if (turnOn) Color.YELLOW else ContextCompat.getColor(this, R.color.camera_icon_tint)
+        setFlashIconState(turnOn)
+    }
+
+    private fun setFlashIconState(isOn: Boolean) {
+        flashButton.contentDescription = getString(if (isOn) R.string.flash_on else R.string.flash_off)
+        flashButton.imageTintList = ColorStateList.valueOf(
+            if (isOn) Color.YELLOW else ContextCompat.getColor(this, R.color.camera_icon_tint)
         )
     }
 
@@ -574,6 +640,7 @@ class CameraActivity : AppCompatActivity() {
             return
         }
         val outputOptions = ImageCapture.OutputFileOptions.Builder(temporaryPhoto).build()
+        captureUseCase.targetRotation = targetImageRotation
         captureUseCase.takePicture(outputOptions, imageExecutor, object : ImageCapture.OnImageSavedCallback {
             override fun onImageSaved(output: ImageCapture.OutputFileResults) {
                 saveCapturedPhoto(temporaryPhoto)
@@ -628,7 +695,6 @@ class CameraActivity : AppCompatActivity() {
 
     private fun writeExifMetadata(imageFile: File) {
         val exif = ExifInterface(imageFile.absolutePath)
-        exif.setAttribute(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL.toString())
         exif.setAttribute(
             ExifInterface.TAG_DATETIME_ORIGINAL,
             SimpleDateFormat("yyyy:MM:dd HH:mm:ss", Locale.US).format(Date())
@@ -710,7 +776,7 @@ class CameraActivity : AppCompatActivity() {
     }
 
     @MainThread
-    private fun showLocation(location: android.location.Location) {
+    private fun showLocation(location: Location) {
         latestLocation = location
         locationAddress = getString(R.string.current_location)
         updateStamp()
@@ -768,7 +834,7 @@ class CameraActivity : AppCompatActivity() {
 
     private fun updateTemplateOverlayBounds() {
         if (!::templateOverlay.isInitialized) return
-        val params = templateOverlay.layoutParams as? android.widget.FrameLayout.LayoutParams ?: return
+        val params = templateOverlay.layoutParams as? FrameLayout.LayoutParams ?: return
         if (params.leftMargin != 0 || params.topMargin != 0 || params.rightMargin != 0 || params.bottomMargin != 0) {
             params.leftMargin = 0
             params.topMargin = 0
@@ -787,7 +853,7 @@ class CameraActivity : AppCompatActivity() {
             coordinate >= 0 -> "E"
             else -> "W"
         }
-        val absolute = kotlin.math.abs(coordinate)
+        val absolute = abs(coordinate)
         val degrees = absolute.toInt()
         val minuteValue = (absolute - degrees) * 60
         val minutes = minuteValue.toInt()

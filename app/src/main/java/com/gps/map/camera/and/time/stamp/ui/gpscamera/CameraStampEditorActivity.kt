@@ -40,14 +40,12 @@ import androidx.core.content.ContextCompat
 import androidx.exifinterface.media.ExifInterface
 import com.gps.map.camera.and.time.stamp.R
 import com.gps.map.camera.and.time.stamp.pref.AppSharedPreferencesApp
-import com.gps.map.camera.and.time.stamp.ui.settings.StampTemplate
 import com.gps.map.camera.and.time.stamp.ui.stamptemplate.StampCustomization
 import com.gps.map.camera.and.time.stamp.ui.stamptemplate.StampCustomizationStore
 import com.gps.map.camera.and.time.stamp.ui.stamptemplate.StampOverlayView
 import com.gps.map.camera.and.time.stamp.ui.stamptemplate.StampRenderData
 import com.gps.map.camera.and.time.stamp.ui.stamptemplate.StampRenderer
 import com.gps.map.camera.and.time.stamp.ui.stamptemplate.StampTemplateCatalog
-import com.gps.map.camera.and.time.stamp.ui.stamptemplate.TemplateAlignment
 import com.gps.map.camera.and.time.stamp.ui.stamptemplate.TemplatePosition
 import com.gps.map.camera.and.time.stamp.ui.stamptemplate.OpenMeteoWeather
 import com.gps.map.camera.and.time.stamp.ui.stamptemplate.WeatherSnapshot
@@ -60,12 +58,10 @@ import com.google.android.gms.maps.model.MarkerOptions
 import com.gps.map.camera.and.time.stamp.ads.AdRemoteConfig
 import com.gps.map.camera.and.time.stamp.ads.AdsManager
 import com.gps.map.camera.and.time.stamp.ads.banner_all
-import com.gps.map.camera.and.time.stamp.ui.camera.CameraActivity
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.text.SimpleDateFormat
-import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.concurrent.Executors
@@ -122,6 +118,9 @@ class CameraStampEditorActivity : AppCompatActivity(), OnMapReadyCallback {
     private var locationPillVisible = false
     private var locationPillText = ""
     private var stampPositionIndex = 0
+    private val selectedTabIds = mutableSetOf<Int>()
+    private var selectionBeforePhotoPicker: Set<Int>? = null
+    private var hasPhotoPickerSelectionSnapshot = false
     private var latitude = Double.NaN
     private var longitude = Double.NaN
     private var capturedAt = ""
@@ -145,6 +144,11 @@ class CameraStampEditorActivity : AppCompatActivity(), OnMapReadyCallback {
     }
     private val galleryPicker = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         uri?.let(::replaceStampImage)
+        if (hasPhotoPickerSelectionSnapshot) {
+            restoreSelectedTabs(selectionBeforePhotoPicker)
+            selectionBeforePhotoPicker = null
+            hasPhotoPickerSelectionSnapshot = false
+        }
     }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -256,6 +260,9 @@ class CameraStampEditorActivity : AppCompatActivity(), OnMapReadyCallback {
         }
         findViewById<TextView>(R.id.editor_tab_location).setOnClickListener { toggleLocationDetails() }
         findViewById<TextView>(R.id.editor_tab_photo).setOnClickListener {
+            selectionBeforePhotoPicker = selectedTabIds.toSet()
+            hasPhotoPickerSelectionSnapshot = true
+            setSelectedTab(R.id.editor_tab_photo)
            // showChangeImageMode()
             galleryPicker.launch("image/*")
         }
@@ -266,7 +273,7 @@ class CameraStampEditorActivity : AppCompatActivity(), OnMapReadyCallback {
         loadWeather()
         updateStampPosition()
         refreshTemplateOverlay()
-        setSelectedTab(R.id.editor_tab_details)
+        restoreSelectedTabs(setOf(R.id.editor_tab_details, R.id.editor_tab_map))
     }
     private fun loadStampEditorBanner() {
         val bannerConfig = AdRemoteConfig.banner_all
@@ -489,7 +496,7 @@ class CameraStampEditorActivity : AppCompatActivity(), OnMapReadyCallback {
         // replaces only the photo itself.
         showCurrentLocationMapPreview()
         updateStandaloneMapVisibility()
-        setSelectedTab(R.id.editor_tab_photo)
+        restoreSelectedTabs(setOf(R.id.editor_tab_photo))
     }
 
     private fun replaceStampImage(uri: Uri) {
@@ -612,6 +619,13 @@ class CameraStampEditorActivity : AppCompatActivity(), OnMapReadyCallback {
 
     private fun toggleMap() {
         changeImageOverlay.visibility = View.GONE
+        if (mapCardVisible) {
+            mapCardVisible = false
+            updateStandaloneMapVisibility()
+            setSelectedTab(R.id.editor_tab_map)
+            return
+        }
+
         mapCardVisible = true
         swappedImages = false
         useLiveMapInTemplate = true
@@ -862,13 +876,25 @@ class CameraStampEditorActivity : AppCompatActivity(), OnMapReadyCallback {
     }
 
     private fun setSelectedTab(selectedId: Int) {
+        if (!selectedTabIds.add(selectedId)) selectedTabIds.remove(selectedId)
+        updateSelectedTabAppearance()
+    }
+
+    private fun restoreSelectedTabs(selectedIds: Set<Int>?) {
+        selectedTabIds.clear()
+        selectedIds?.let(selectedTabIds::addAll)
+        updateSelectedTabAppearance()
+    }
+
+    private fun updateSelectedTabAppearance() {
         listOf(R.id.editor_tab_details, R.id.editor_tab_position, R.id.editor_tab_map,
             R.id.editor_tab_location, R.id.editor_tab_photo).forEach { id ->
             val tab = findViewById<TextView>(id)
+            val isSelected = id in selectedTabIds
             tab.setTextColor(
                 ContextCompat.getColor(
                     this,
-                    if (id == selectedId) R.color.home_accent else R.color.secondary_text_color
+                    if (isSelected) R.color.home_accent else R.color.secondary_text_color
                 )
             )
             if (toolsCameraMode) {
@@ -879,7 +905,7 @@ class CameraStampEditorActivity : AppCompatActivity(), OnMapReadyCallback {
             } else if (id == R.id.editor_tab_position) {
                 tab.setCompoundDrawablesWithIntrinsicBounds(
                     0,
-                    if (id == selectedId) R.drawable.ic_editor_position_selected
+                    if (isSelected) R.drawable.ic_editor_position_selected
                     else R.drawable.ic_editor_position,
                     0,
                     0
@@ -887,7 +913,7 @@ class CameraStampEditorActivity : AppCompatActivity(), OnMapReadyCallback {
             } else if (id == R.id.editor_tab_details) {
                 tab.setCompoundDrawablesWithIntrinsicBounds(
                     0,
-                    if (id == selectedId) R.drawable.ic_editor_detail_selected
+                    if (isSelected) R.drawable.ic_editor_detail_selected
                     else R.drawable.icon_container_detail,
                     0,
                     0
@@ -895,7 +921,7 @@ class CameraStampEditorActivity : AppCompatActivity(), OnMapReadyCallback {
             } else if (id == R.id.editor_tab_photo) {
                 tab.setCompoundDrawablesWithIntrinsicBounds(
                     0,
-                    if (id == selectedId) R.drawable.ic_editor_photo_selected
+                    if (isSelected) R.drawable.ic_editor_photo_selected
                     else R.drawable.ic_editor_photo2,
                     0,
                     0
@@ -903,7 +929,7 @@ class CameraStampEditorActivity : AppCompatActivity(), OnMapReadyCallback {
             } else if (id == R.id.editor_tab_map) {
                 tab.setCompoundDrawablesWithIntrinsicBounds(
                     0,
-                    if (id == selectedId) R.drawable.ic_editor_map_selected
+                    if (isSelected) R.drawable.ic_editor_map_selected
                     else R.drawable.ic_editor_map,
                     0,
                     0
@@ -911,7 +937,7 @@ class CameraStampEditorActivity : AppCompatActivity(), OnMapReadyCallback {
             } else if (id == R.id.editor_tab_location) {
                 tab.setCompoundDrawablesWithIntrinsicBounds(
                     0,
-                    if (id == selectedId) R.drawable.ic_editor_location_selected
+                    if (isSelected) R.drawable.ic_editor_location_selected
                     else R.drawable.ic_editor_location,
                     0,
                     0

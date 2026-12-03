@@ -5,7 +5,7 @@ import android.content.Intent
 import android.os.Bundle
 import com.gps.map.camera.and.time.stamp.MainActivity
 import com.gps.map.camera.and.time.stamp.app.AppConstants
-import com.gps.map.camera.and.time.stamp.ui.camera.CameraActivity
+import com.gps.map.camera.and.time.stamp.ui.gpscamera.CameraActivity
 import com.gps.map.camera.and.time.stamp.ui.language.LanguageActivity
 import com.gps.map.camera.and.time.stamp.ui.earthview.EarthViewActivity
 import com.gps.map.camera.and.time.stamp.ui.gpsvideo.GpsVideoActivity

@@ -12,7 +12,6 @@ import com.gps.map.camera.and.time.stamp.R
 import com.gps.map.camera.and.time.stamp.ads.AdRemoteConfig
 import com.gps.map.camera.and.time.stamp.ads.AdsManager
 import com.gps.map.camera.and.time.stamp.ads.banner_all
-import com.gps.map.camera.and.time.stamp.ui.camera.CameraActivity
 import com.gps.map.camera.and.time.stamp.ui.gallery.GalleryCaptureType
 import com.gps.map.camera.and.time.stamp.ui.gallery.MediaShareHelper
 
@@ -35,7 +34,9 @@ class CameraSavedPhotoActivity : AppCompatActivity() {
         findViewById<ImageButton>(R.id.saved_photo_back).setOnClickListener { finish() }
         findViewById<TextView>(R.id.saved_photo_share).setOnClickListener { shareWithChooser() }
         findViewById<TextView>(R.id.saved_photo_take_another).setOnClickListener {
-            startActivity(Intent(this, CameraActivity::class.java))
+            startActivity(Intent(this, CameraActivity::class.java).apply {
+                addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            })
             finish()
         }
     }

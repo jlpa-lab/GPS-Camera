@@ -26,7 +26,7 @@ import com.gps.map.camera.and.time.stamp.ads.AdRemoteConfig
 import com.gps.map.camera.and.time.stamp.ads.AdsManager
 import com.gps.map.camera.and.time.stamp.ads.banner_all
 import com.gps.map.camera.and.time.stamp.databinding.ActivityGalleryBinding
-import com.gps.map.camera.and.time.stamp.ui.camera.CameraActivity
+import com.gps.map.camera.and.time.stamp.ui.gpscamera.CameraActivity
 import com.gps.map.camera.and.time.stamp.ui.stamptemplate.StampCustomizationStore
 import com.gps.map.camera.and.time.stamp.ui.stamptemplate.StampOverlayView
 import com.gps.map.camera.and.time.stamp.ui.stamptemplate.StampRenderData

@@ -8,11 +8,11 @@ import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
+import com.bumptech.glide.Glide
 import com.gps.map.camera.and.time.stamp.R
 import com.gps.map.camera.and.time.stamp.ads.AdRemoteConfig
 import com.gps.map.camera.and.time.stamp.ads.AdsManager
 import com.gps.map.camera.and.time.stamp.ads.banner_all
-import com.gps.map.camera.and.time.stamp.ui.camera.CameraActivity
 
 /** Shows the raw capture before the user proceeds to the GPS stamp editor. */
 class CameraPhotoPreviewActivity : AppCompatActivity() {
@@ -42,7 +42,7 @@ class CameraPhotoPreviewActivity : AppCompatActivity() {
         capturedAt = intent.getStringExtra(CameraActivity.EXTRA_CAPTURED_AT).orEmpty()
 
         photoView = findViewById(R.id.preview_image)
-        photoView.setImageURI(photoUri)
+        Glide.with(this).load(photoUri).into(photoView)
         retakeButton = findViewById(R.id.preview_retake_button)
         nextButton = findViewById(R.id.preview_next_button)
         findViewById<TextView>(R.id.preview_title).setText(

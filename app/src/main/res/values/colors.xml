@@ -77,7 +77,7 @@
     <color name="camera_icon_tint">#2D5E98</color>
     <color name="camera_capture_outer">#2D70C7</color>
     <color name="camera_capture_inner">#DCEBFA</color>
-    <color name="editor_icon_tile">#DCEBFA</color>
-    <color name="editor_icon_selected_tile">#C9E1FF</color>
-    <color name="editor_icon">#3D6EAA</color>
+    <color name="editor_icon_tile">#182638</color>
+    <color name="editor_icon_selected_tile">#285D9F</color>
+    <color name="editor_icon">#79B9FF</color>
 </resources>

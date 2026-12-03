@@ -13,7 +13,7 @@ import com.gps.map.camera.and.time.stamp.ads.RemoteConfigUtils
 import com.gps.map.camera.and.time.stamp.app.AppConstants
 import com.gps.map.camera.and.time.stamp.bases.ext.getSystemLocaleString
 import com.gps.map.camera.and.time.stamp.ui.earthview.EarthViewActivity
-import com.gps.map.camera.and.time.stamp.ui.camera.CameraActivity
+import com.gps.map.camera.and.time.stamp.ui.gpscamera.CameraActivity
 import com.gps.map.camera.and.time.stamp.ui.splash.SplashActivity
 
 object ShortcutManager {
