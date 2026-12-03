@@ -72,13 +72,13 @@ class WidgetFragment : Fragment(R.layout.fragment_widget) {
             showWidgetCarousel(WidgetFlow.TRENDING_VIEW)
         }
         view.findViewById<View>(R.id.widget_live_add_button).setOnClickListener {
-            showWidgetCarousel(WidgetFlow.LIVE_GPS)
+            requestWidgetPin(WidgetFlow.LIVE_GPS)
         }
         view.findViewById<View>(R.id.widget_world_add_button).setOnClickListener {
-            showWidgetCarousel(WidgetFlow.WORLD_VIEW)
+            requestWidgetPin(WidgetFlow.WORLD_VIEW)
         }
         view.findViewById<View>(R.id.widget_trending_add_button).setOnClickListener {
-            showWidgetCarousel(WidgetFlow.TRENDING_VIEW)
+            requestWidgetPin(WidgetFlow.TRENDING_VIEW)
         }
         view.findViewById<View>(R.id.widget_live_view_button).setOnClickListener {
             openWidgetFeature(WidgetFlow.LIVE_GPS)
@@ -91,22 +91,16 @@ class WidgetFragment : Fragment(R.layout.fragment_widget) {
         }
         val row = view.findViewById<View>(R.id.widget_small_cards_row)
         row.post {
-            // Measure the row after the ScrollView has laid it out. Using the
-            // fragment width during the first pass could return 0 and shrink
-            // both preview cards to a single pixel.
-            val availableWidth = row.width
+            // All three in-app cards use the Live GPS/My Location card size.
+            // Only the World/Trending image area is adjusted to leave room
+            // for their footer inside that same card height.
+            val liveCardHeight = view.findViewById<View>(R.id.widget_live_gps_card).height
                 .takeIf { it > 0 }
-                ?: (resources.displayMetrics.widthPixels - dp(row, 40))
-            val cardWidth = ((availableWidth - dp(row, 10)) / 2)
-                .coerceAtLeast(dp(row, 160))
-            // World and Trending are portrait 3x4 widgets, so keep the
-            // in-app cards at the same 3:4 ratio as their launcher widgets.
-            val cardHeight = cardWidth * 4 / 3
-            row.layoutParams = row.layoutParams.apply { height = cardHeight }
-            // Keep the image and footer proportional as the card grows; a
-            // fixed image height leaves an oversized blank area above the
-            // title on taller 3:4 cards.
-            val imageHeight = (cardHeight - dp(row, 70)).coerceAtLeast(dp(row, 112))
+                ?: dp(row, 208)
+            row.layoutParams = row.layoutParams.apply {
+                height = liveCardHeight * 2 + dp(row, 10)
+            }
+            val imageHeight = (liveCardHeight - dp(row, 70)).coerceAtLeast(dp(row, 112))
             listOf(R.id.widget_world_image, R.id.widget_trending_image).forEach { imageId ->
                 row.findViewById<View>(imageId)?.layoutParams =
                     row.findViewById<View>(imageId)?.layoutParams?.apply {

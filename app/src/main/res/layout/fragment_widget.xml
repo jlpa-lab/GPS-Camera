@@ -180,16 +180,14 @@
         <LinearLayout
             android:id="@+id/widget_small_cards_row"
             android:layout_width="match_parent"
-            android:layout_height="160dp"
+            android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
-            android:orientation="horizontal">
+            android:orientation="vertical">
 
             <FrameLayout
                 android:id="@+id/widget_world_card"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_marginEnd="5dp"
-                android:layout_weight="1"
+                android:layout_width="match_parent"
+                android:layout_height="208dp"
                 android:background="@drawable/bg_widget_add_panel"
                 android:clickable="true"
                 android:clipToOutline="true"
@@ -279,10 +277,9 @@
 
             <FrameLayout
                 android:id="@+id/widget_trending_card"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_marginStart="5dp"
-                android:layout_weight="1"
+                android:layout_width="match_parent"
+                android:layout_height="208dp"
+                android:layout_marginTop="10dp"
                 android:background="@drawable/bg_widget_add_panel"
                 android:clickable="true"
                 android:clipToOutline="true"

@@ -147,11 +147,10 @@ class CameraStampEditorActivity : AppCompatActivity(), OnMapReadyCallback {
         val previousTabs = selectionBeforePhotoPicker
             ?: setOf(R.id.editor_tab_details, R.id.editor_tab_map)
         if (uri != null) {
-            replaceStampImage(uri)
-            // A replacement image keeps the Details template visible, but
-            // turns off the standalone Map control. The user can enable Map
-            // again explicitly afterward.
-            restoreSelectedTabs(setOf(R.id.editor_tab_details))
+            replacePhoto(uri)
+            // Changing the image must not change either the Details or Map
+            // selection. Restore the state that was active before the picker.
+            restoreSelectedTabs(previousTabs)
         } else {
             restoreSelectedTabs(previousTabs)
         }
@@ -272,7 +271,7 @@ class CameraStampEditorActivity : AppCompatActivity(), OnMapReadyCallback {
         findViewById<TextView>(R.id.editor_tab_location).setOnClickListener { toggleLocationDetails() }
         findViewById<TextView>(R.id.editor_tab_photo).setOnClickListener {
             rememberTabsBeforePhotoPicker()
-            showChangeImageMode()
+            launchStampImagePicker()
         }
         changeImageOverlay.setOnClickListener {
             rememberTabsBeforePhotoPicker()
@@ -512,29 +511,6 @@ class CameraStampEditorActivity : AppCompatActivity(), OnMapReadyCallback {
         restoreSelectedTabs(setOf(R.id.editor_tab_photo))
     }
 
-    private fun replaceStampImage(uri: Uri) {
-        hideAddImagePlaceholder()
-        stampImageUri = uri
-        swappedImages = false
-        useLiveMapInTemplate = true
-        photoView.setImageURI(sourcePhotoUri)
-        mapView.visibility = View.GONE
-        // Keep the floating card visible, but replace its map content with
-        // the selected image while the Map toggle remains off.
-        mapCardVisible = true
-        updateStandaloneMapVisibility()
-        showStampImagePreview()
-        mapFallback.visibility = View.GONE
-        changeImageOverlay.visibility = View.GONE
-        refreshTemplateOverlay()
-        findViewById<TextView>(R.id.editor_drag_hint).apply {
-            text = getString(R.string.small_image_updated)
-            setTextColor(0xFF9BE2C8.toInt())
-        }
-        // Replacing the floating image must not toggle Details. The template
-        // visibility and Details icon are controlled only by the Details tab.
-    }
-
     private fun chooseStampPosition() {
         templateVisible = true
         templateOverlay.visibility = View.VISIBLE
@@ -692,24 +668,6 @@ class CameraStampEditorActivity : AppCompatActivity(), OnMapReadyCallback {
         setSelectedTab(R.id.editor_tab_position)
     }
 
-    private fun showChangeImageMode() {
-        // Remove the floating map card while the user chooses a replacement.
-        // The template stamp remains visible and continues to use its map.
-        mapCardVisible = false
-        mapView.visibility = View.GONE
-        mapPreview.visibility = View.GONE
-        mapFallback.visibility = View.GONE
-        mapCard.background = null
-        mapCard.visibility = View.VISIBLE
-        mapCard.alpha = 1f
-        mapCard.isClickable = false
-        changeImageOverlay.visibility = View.GONE
-        addImagePlaceholder.visibility = View.VISIBLE
-        swappedImages = false
-        photoView.setImageURI(sourcePhotoUri)
-        setSelectedTab(R.id.editor_tab_photo)
-    }
-
     private fun hideAddImagePlaceholder() {
         if (!::addImagePlaceholder.isInitialized) return
         addImagePlaceholder.visibility = View.GONE
@@ -812,8 +770,9 @@ class CameraStampEditorActivity : AppCompatActivity(), OnMapReadyCallback {
         changeImageOverlay.visibility = View.GONE
         swappedImages = false
         photoView.setImageURI(sourcePhotoUri)
-        mapView.visibility = if (mapEnabled) View.VISIBLE else View.GONE
-        mapCardVisible = true
+        // Details/template visibility must not change the user's Map toggle.
+        // If the floating map was off, keep it off while toggling Details.
+        mapView.visibility = if (mapCardVisible && mapEnabled) View.VISIBLE else View.GONE
         updateStandaloneMapVisibility()
         mapFallback.visibility = View.GONE
         showStampImagePreview()
@@ -842,7 +801,8 @@ class CameraStampEditorActivity : AppCompatActivity(), OnMapReadyCallback {
     }
 
     private fun launchStampImagePicker() {
-        // Use the Android system picker for a single replacement image.
+        // Change Image replaces the captured photo; the floating map card is
+        // independent and must remain unchanged.
         galleryPicker.launch("image/*")
     }
 

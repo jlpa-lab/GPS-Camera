@@ -38,10 +38,12 @@ import com.google.android.gms.maps.OnMapReadyCallback
 import com.google.android.gms.maps.model.LatLng
 import com.google.android.gms.maps.model.MarkerOptions
 import com.gps.map.camera.and.time.stamp.R
+import com.gps.map.camera.and.time.stamp.app.AppConstants
 import com.gps.map.camera.and.time.stamp.ads.AdsManager
 import com.gps.map.camera.and.time.stamp.ads.bindNativeAllAd
 import com.gps.map.camera.and.time.stamp.bases.ext.isNetwork
 import com.gps.map.camera.and.time.stamp.ui.streetview.StreetViewActivity
+import com.gps.map.camera.and.time.stamp.ui.welcome.WelcomeActivity
 import com.gps.map.camera.and.time.stamp.utils.location.GpsLocationProvider
 import earth.worldwind.geom.Angle
 import earth.worldwind.geom.AltitudeMode
@@ -134,6 +136,7 @@ class EarthViewActivity : AppCompatActivity(), OnMapReadyCallback {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (redirectLegacyShortcut()) return
         setContentView(R.layout.activity_earth_view)
         AdsManager.loadNativeAll(this, R.layout.layout_native_ad_small)
         bindNativeAllAd(this, findViewById(R.id.native_all_container))
@@ -297,6 +300,29 @@ class EarthViewActivity : AppCompatActivity(), OnMapReadyCallback {
                 setResultMode(true, initialPlace)
             }
         }
+    }
+
+    /**
+     * Older launcher shortcuts targeted this activity directly. Redirect
+     * those already-published shortcuts through Welcome so users get the same
+     * flow as newly-published shortcuts.
+     */
+    private fun redirectLegacyShortcut(): Boolean {
+        val shortcutAction = intent.getStringExtra(AppConstants.FROM_SHORTCUT)
+        if (shortcutAction != AppConstants.ACTION_OPEN_EARTH_VIEW &&
+            intent.action != Intent.ACTION_VIEW &&
+            intent.flags and Intent.FLAG_ACTIVITY_CLEAR_TASK == 0 &&
+            intent.flags and Intent.FLAG_ACTIVITY_NEW_TASK == 0
+        ) {
+            return false
+        }
+        startActivity(Intent(this, WelcomeActivity::class.java).apply {
+            action = Intent.ACTION_VIEW
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+            putExtra(AppConstants.FROM_SHORTCUT, AppConstants.ACTION_OPEN_EARTH_VIEW)
+        })
+        finish()
+        return true
     }
 
     private fun readInitialPlace(): EarthPlace? {

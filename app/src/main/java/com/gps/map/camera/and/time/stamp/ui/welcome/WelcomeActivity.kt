@@ -62,7 +62,7 @@ class WelcomeActivity : AppCompatActivity() {
         // the hardware back button.
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                if (isFromDeviceWidget()) {
+                if (isFromDeviceWidget() || isFromShortcut()) {
                     finishAndRemoveTask()
                 } else {
                     continueFromWelcome()
@@ -118,12 +118,23 @@ class WelcomeActivity : AppCompatActivity() {
     }
 
     private fun openWidgetTargetOrFinish() {
+        val shortcutAction = intent.getStringExtra(AppConstants.FROM_SHORTCUT)
+        if (shortcutAction == AppConstants.ACTION_OPEN_GPS_CAMERA ||
+            shortcutAction == AppConstants.ACTION_OPEN_EARTH_VIEW
+        ) {
+            if (!Routes.startShortcutTargetActivity(this, shortcutAction)) finishAndRemoveTask()
+            return
+        }
         val widgetType = intent.getStringExtra(WidgetFlow.EXTRA_WIDGET_TYPE).orEmpty()
         if (!Routes.startWidgetTargetActivity(this, widgetType)) finishAndRemoveTask()
     }
 
     private fun isFromDeviceWidget(): Boolean =
         intent.getBooleanExtra(WidgetFlow.EXTRA_FROM_DEVICE_WIDGET, false)
+
+    private fun isFromShortcut(): Boolean =
+        intent.getStringExtra(AppConstants.FROM_SHORTCUT) == AppConstants.ACTION_OPEN_GPS_CAMERA ||
+            intent.getStringExtra(AppConstants.FROM_SHORTCUT) == AppConstants.ACTION_OPEN_EARTH_VIEW
 }
 
 

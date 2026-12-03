@@ -127,6 +127,32 @@ object Routes {
         return true
     }
 
+    fun startShortcutTargetActivity(fromActivity: Activity, shortcutAction: String): Boolean {
+        val target = when (shortcutAction) {
+            AppConstants.ACTION_OPEN_GPS_CAMERA -> {
+                if (LocationDisabledDialog.showIfCameraAccessDisabled(fromActivity)) return false
+                if (LocationDisabledDialog.showIfLocationDisabled(fromActivity)) return false
+                CameraActivity::class.java
+            }
+            AppConstants.ACTION_OPEN_EARTH_VIEW -> {
+                if (LocationDisabledDialog.showIfLocationDisabled(fromActivity)) return false
+                EarthViewActivity::class.java
+            }
+            else -> return false
+        }
+
+        // The shortcut starts Welcome as the task root. Add Home underneath
+        // the selected feature so Back returns to the app instead of the launcher.
+        fromActivity.startActivities(
+            arrayOf(
+                Intent(fromActivity, MainActivity::class.java),
+                Intent(fromActivity, target),
+            )
+        )
+        fromActivity.finish()
+        return true
+    }
+
     private fun Activity.launchLocationFeature(target: Class<*>) {
         if (LocationDisabledDialog.showIfLocationDisabled(this)) return
         launch(target)

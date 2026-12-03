@@ -47,6 +47,7 @@ import androidx.exifinterface.media.ExifInterface
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.Observer
 import com.gps.map.camera.and.time.stamp.R
+import com.gps.map.camera.and.time.stamp.app.AppConstants
 import com.google.android.gms.location.FusedLocationProviderClient
 import com.google.android.gms.location.LocationCallback
 import com.google.android.gms.location.LocationRequest
@@ -61,6 +62,7 @@ import com.gps.map.camera.and.time.stamp.ui.stamptemplate.StampCustomization
 import com.gps.map.camera.and.time.stamp.ui.stamptemplate.StampCustomizationStore
 import com.gps.map.camera.and.time.stamp.ui.stamptemplate.StampOverlayView
 import com.gps.map.camera.and.time.stamp.ui.stamptemplate.StampRenderData
+import com.gps.map.camera.and.time.stamp.ui.welcome.WelcomeActivity
 import com.gps.map.camera.and.time.stamp.utils.location.LocationDisabledDialog
 import java.io.File
 import java.io.FileInputStream
@@ -183,6 +185,7 @@ class CameraActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (redirectLegacyShortcut()) return
         setContentView(if (toolsCameraMode) R.layout.activity_tools_camera else R.layout.activity_camera)
 
         lensFacing = savedInstanceState?.getInt(STATE_LENS_FACING, CameraSelector.LENS_FACING_BACK)
@@ -256,6 +259,29 @@ class CameraActivity : AppCompatActivity() {
         captureButton.setOnClickListener { capturePhoto() }
         updateGalleryShortcutVisibility()
         updateStamp()
+    }
+
+    /**
+     * Older launcher shortcuts targeted this activity directly. Redirect
+     * those already-published shortcuts through Welcome so users get the same
+     * flow as newly-published shortcuts.
+     */
+    private fun redirectLegacyShortcut(): Boolean {
+        val shortcutAction = intent.getStringExtra(AppConstants.FROM_SHORTCUT)
+        if (shortcutAction != AppConstants.ACTION_OPEN_GPS_CAMERA &&
+            intent.action != Intent.ACTION_VIEW &&
+            intent.flags and Intent.FLAG_ACTIVITY_CLEAR_TASK == 0 &&
+            intent.flags and Intent.FLAG_ACTIVITY_NEW_TASK == 0
+        ) {
+            return false
+        }
+        startActivity(Intent(this, WelcomeActivity::class.java).apply {
+            action = Intent.ACTION_VIEW
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+            putExtra(AppConstants.FROM_SHORTCUT, AppConstants.ACTION_OPEN_GPS_CAMERA)
+        })
+        finish()
+        return true
     }
 
     private fun loadToolsCameraBanner() {
