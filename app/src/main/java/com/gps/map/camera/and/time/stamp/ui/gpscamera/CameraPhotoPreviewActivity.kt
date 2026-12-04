@@ -13,6 +13,7 @@ import com.gps.map.camera.and.time.stamp.R
 import com.gps.map.camera.and.time.stamp.ads.AdRemoteConfig
 import com.gps.map.camera.and.time.stamp.ads.AdsManager
 import com.gps.map.camera.and.time.stamp.ads.banner_all
+import com.gps.map.camera.and.time.stamp.ui.rating.RateAppManager
 
 /** Shows the raw capture before the user proceeds to the GPS stamp editor. */
 class CameraPhotoPreviewActivity : AppCompatActivity() {
@@ -74,6 +75,13 @@ class CameraPhotoPreviewActivity : AppCompatActivity() {
                 openStampEditor()
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Saving finishes the editor and reveals this preview again. Check
+        // here because the editor is no longer the resumed activity.
+        RateAppManager.maybeShowAutomaticRateDialog(this)
     }
 
     private fun loadPhotoPreviewBanner() {

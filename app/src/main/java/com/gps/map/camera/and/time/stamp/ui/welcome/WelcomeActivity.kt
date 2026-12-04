@@ -112,6 +112,12 @@ class WelcomeActivity : AppCompatActivity() {
     private fun continueFromWelcome() {
         if (navigationInProgress || isFinishing || isDestroyed) return
         navigationInProgress = true
+        if (isFromDeviceWidget()) {
+            // A widget tap from an already-running app only needs the
+            // Welcome Back screen before opening its selected feature.
+            openWidgetTargetOrFinish()
+            return
+        }
         AdsManager.showInterWelcome(this) {
             openWidgetTargetOrFinish()
         }

@@ -1,34 +1,137 @@
 package com.gps.map.camera.and.time.stamp.ui.rating
 
+import android.app.Activity
 import android.content.Context
+import android.content.Intent
+import android.os.SystemClock
 import com.gps.map.camera.and.time.stamp.pref.AppSharedPreferencesApp
 
 /** Coordinates the one-per-session rate prompt and its automatic entry triggers. */
 object RateAppManager {
     enum class EntryPoint { AUTOMATIC, SETTINGS }
 
+    private enum class AutomaticTrigger {
+        GPS_PHOTO_SAVED,
+        TEMPLATE_SAVED,
+        MAP_FEATURE_USED,
+        AREA_MEASUREMENT_COMPLETED,
+        WIDGET_ADDED
+    }
+
     private var shownThisSession = false
     private var automaticTriggerPending = false
     private var automaticLaunchInProgress = false
+    private var pendingTrigger: AutomaticTrigger? = null
+    private var showWidgetTriggerOnBack = false
+    private var mapFeatureStartedAt: Long? = null
+    private var mapFeatureInterstitialShown = false
+    private var skipNextAutomaticTrigger = false
+
+    fun markGpsPhotoSaved() = markAutomaticTrigger(AutomaticTrigger.GPS_PHOTO_SAVED)
+
+    fun markTemplateSaved() = markAutomaticTrigger(AutomaticTrigger.TEMPLATE_SAVED)
+
+    fun markAreaMeasurementCompleted() =
+        markAutomaticTrigger(AutomaticTrigger.AREA_MEASUREMENT_COMPLETED)
+
+    /** Called when the user enters Earth, Street, Live, or Map View. */
+    fun beginMapFeatureSession(context: Context? = null) {
+        context?.let(::restorePendingWidgetTrigger)
+        mapFeatureStartedAt = SystemClock.elapsedRealtime()
+        mapFeatureInterstitialShown = false
+    }
+
+    /** Marks the map feature after the user has spent at least 25 seconds in it. */
+    fun completeMapFeatureSession() {
+        val startedAt = mapFeatureStartedAt ?: return
+        mapFeatureStartedAt = null
+        val qualifies = SystemClock.elapsedRealtime() - startedAt >= MAP_FEATURE_MIN_DURATION_MS
+        mapFeatureInterstitialShown = false
+        if (qualifies) {
+            markAutomaticTrigger(AutomaticTrigger.MAP_FEATURE_USED)
+        }
+    }
+
+    /** The launcher callback has confirmed that at least one widget now exists. */
+    fun markWidgetAdded(context: Context? = null) {
+        if (markAutomaticTrigger(AutomaticTrigger.WIDGET_ADDED)) {
+            showWidgetTriggerOnBack = true
+            context?.getSharedPreferences(RATE_PREFS, Context.MODE_PRIVATE)
+                ?.edit()
+                ?.putBoolean(PENDING_WIDGET_RATE, true)
+                ?.apply()
+        }
+    }
 
     fun markConnectionAdded() {
-        automaticTriggerPending = true
+        markAutomaticTrigger(AutomaticTrigger.WIDGET_ADDED)
     }
 
     fun markGpsToolUsed() {
-        automaticTriggerPending = true
+        markGpsPhotoSaved()
     }
 
     fun markNearbyUsed() {
-        automaticTriggerPending = true
+        markAutomaticTrigger(AutomaticTrigger.MAP_FEATURE_USED)
     }
 
-    fun shouldShowAutomaticRateDialog(context: Context): Boolean =
-        !AppSharedPreferencesApp(context).isRate && !shownThisSession &&
+    private fun markAutomaticTrigger(trigger: AutomaticTrigger): Boolean {
+        // The first eligible event wins for the current app session. This
+        // prevents a burst of completed flows from stacking dialogs.
+        if (skipNextAutomaticTrigger) {
+            skipNextAutomaticTrigger = false
+            return false
+        }
+        if (shownThisSession || automaticTriggerPending) return false
+        pendingTrigger = trigger
+        automaticTriggerPending = true
+        automaticLaunchInProgress = false
+        return true
+    }
+
+    fun shouldShowAutomaticRateDialog(context: Context): Boolean {
+        restorePendingWidgetTrigger(context)
+        return !AppSharedPreferencesApp(context).isRate && !shownThisSession &&
             automaticTriggerPending && !automaticLaunchInProgress
+    }
+
+    /** Shows a pending prompt when the user has returned to the previous screen. */
+    fun maybeShowAutomaticRateDialog(activity: Activity): Boolean {
+        restorePendingWidgetTrigger(activity)
+        if (showWidgetTriggerOnBack || !claimAutomaticRateDialog(activity)) return false
+        return launchAutomaticRateDialog(activity)
+    }
+
+    /** Widget additions intentionally wait until the user presses Back after using the app. */
+    fun maybeShowAutomaticRateDialogOnBack(activity: Activity): Boolean {
+        restorePendingWidgetTrigger(activity)
+        if (!showWidgetTriggerOnBack || !claimAutomaticRateDialog(activity)) return false
+        return launchAutomaticRateDialog(activity)
+    }
+
+    /** Releases a widget trigger so Home can show it after the target closes. */
+    fun prepareWidgetTriggerForHome() {
+        if (showWidgetTriggerOnBack && automaticTriggerPending) {
+            showWidgetTriggerOnBack = false
+        }
+    }
+
+    private fun launchAutomaticRateDialog(activity: Activity): Boolean {
+        return try {
+            activity.startActivity(Intent(activity, RateAppActivity::class.java).apply {
+                putExtra(RateAppActivity.EXTRA_ENTRY_POINT, EntryPoint.AUTOMATIC.name)
+            })
+            activity.overridePendingTransition(0, 0)
+            true
+        } catch (_: Exception) {
+            cancelAutomaticRateDialogClaim()
+            false
+        }
+    }
 
     /** Claims the first automatic prompt before starting its Activity. */
     fun claimAutomaticRateDialog(context: Context): Boolean {
+        restorePendingWidgetTrigger(context)
         if (AppSharedPreferencesApp(context).isRate || shownThisSession ||
             !automaticTriggerPending || automaticLaunchInProgress
         ) return false
@@ -37,19 +140,16 @@ object RateAppManager {
     }
 
     fun canOpenSettingsRateDialog(context: Context): Boolean =
-        !AppSharedPreferencesApp(context).isRate && !shownThisSession
+        !AppSharedPreferencesApp(context).isRate
 
     fun hasShownThisSession(): Boolean = shownThisSession
 
     /** Atomically claims the dialog so duplicate activity resumes cannot show it twice. */
     fun beginRateDialog(context: Context, entryPoint: EntryPoint): Boolean {
-        // An explicit Settings action is a fresh user request and must still
-        // open the dialog even if an automatic prompt was dismissed earlier
-        // in this app session.
+        // Settings is independent from the automatic-trigger session limit.
+        // Rated users still enter the activity so it can show the already-rated
+        // confirmation instead of opening another rating form.
         if (entryPoint == EntryPoint.SETTINGS) {
-            shownThisSession = true
-            automaticTriggerPending = false
-            automaticLaunchInProgress = false
             return true
         }
         if (AppSharedPreferencesApp(context).isRate) {
@@ -67,6 +167,10 @@ object RateAppManager {
         shownThisSession = true
         automaticTriggerPending = false
         automaticLaunchInProgress = false
+        pendingTrigger = null
+        showWidgetTriggerOnBack = false
+        skipNextAutomaticTrigger = false
+        clearPersistedWidgetTrigger(context)
         return true
     }
 
@@ -75,20 +179,33 @@ object RateAppManager {
         shownThisSession = true
         automaticTriggerPending = false
         automaticLaunchInProgress = false
+        pendingTrigger = null
+        showWidgetTriggerOnBack = false
+        skipNextAutomaticTrigger = false
+        clearPersistedWidgetTrigger(context)
     }
 
-    fun onRateDialogDismissed() {
+    fun onRateDialogDismissed(
+        context: Context,
+        entryPoint: EntryPoint,
+    ) {
         // Dismissal blocks the prompt for this session, but is not persisted as Rated.
-        shownThisSession = true
-        automaticTriggerPending = false
-        automaticLaunchInProgress = false
+        if (entryPoint == EntryPoint.AUTOMATIC) {
+            shownThisSession = true
+            automaticTriggerPending = false
+            automaticLaunchInProgress = false
+            pendingTrigger = null
+            showWidgetTriggerOnBack = false
+            skipNextAutomaticTrigger = false
+            clearPersistedWidgetTrigger(context)
+        }
     }
 
-    /** Negative feedback ends this session's prompt without permanently rating the user. */
-    fun onNegativeFeedbackSubmitted() {
-        shownThisSession = true
-        automaticTriggerPending = false
-        automaticLaunchInProgress = false
+    /** Compatibility hook for feedback submission after a rating was selected. */
+    fun onNegativeFeedbackSubmitted(context: Context? = null) {
+        // Selecting a rating already marks the user as Rated. Keep this
+        // method as a compatibility hook without undoing that state.
+        if (context != null) clearPersistedWidgetTrigger(context)
     }
 
     fun cancelAutomaticRateDialogClaim() {
@@ -99,5 +216,32 @@ object RateAppManager {
     fun skipAutomaticTriggerForInterstitial() {
         automaticTriggerPending = false
         automaticLaunchInProgress = false
+        pendingTrigger = null
+        showWidgetTriggerOnBack = false
+        skipNextAutomaticTrigger = false
+        mapFeatureStartedAt = null
+        mapFeatureInterstitialShown = false
     }
+
+    private fun restorePendingWidgetTrigger(context: Context) {
+        if (shownThisSession || automaticTriggerPending) return
+        val pending = context.getSharedPreferences(RATE_PREFS, Context.MODE_PRIVATE)
+            .getBoolean(PENDING_WIDGET_RATE, false)
+        if (pending) {
+            pendingTrigger = AutomaticTrigger.WIDGET_ADDED
+            automaticTriggerPending = true
+            showWidgetTriggerOnBack = true
+        }
+    }
+
+    private fun clearPersistedWidgetTrigger(context: Context) {
+        context.getSharedPreferences(RATE_PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .remove(PENDING_WIDGET_RATE)
+            .apply()
+    }
+
+    private const val RATE_PREFS = "app_shared_preferences_app"
+    private const val PENDING_WIDGET_RATE = "rate_pending_widget_added"
+    private const val MAP_FEATURE_MIN_DURATION_MS = 25_000L
 }

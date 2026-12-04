@@ -18,6 +18,7 @@ import com.gps.map.camera.and.time.stamp.ui.home.HomeFragment
 import com.gps.map.camera.and.time.stamp.ui.settings.SettingsFragment
 import com.gps.map.camera.and.time.stamp.ui.tools.ToolsFragment
 import com.gps.map.camera.and.time.stamp.ui.widget.WidgetFragment
+import com.gps.map.camera.and.time.stamp.ui.rating.RateAppManager
 import com.gps.map.camera.and.time.stamp.utils.Routes
 import com.gps.map.camera.and.time.stamp.widget.WidgetFlow
 
@@ -40,6 +41,16 @@ class MainActivity : AppCompatActivity() {
         handleWidgetPinCallback(intent)
     }
 
+    override fun onResume() {
+        super.onResume()
+        RateAppManager.maybeShowAutomaticRateDialog(this)
+    }
+
+    override fun onBackPressed() {
+        if (RateAppManager.maybeShowAutomaticRateDialogOnBack(this)) return
+        super.onBackPressed()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
@@ -53,6 +64,7 @@ class MainActivity : AppCompatActivity() {
         intent.removeExtra(WidgetFlow.EXTRA_WIDGET_PIN_CALLBACK)
         intent.removeExtra(WidgetFlow.EXTRA_WIDGET_TYPE)
         if (!WidgetFlow.isAdded(this, widgetType)) return
+        RateAppManager.markWidgetAdded(this)
     }
 
     override fun onDestroy() {

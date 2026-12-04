@@ -32,6 +32,7 @@ import com.gps.map.camera.and.time.stamp.R
 import com.gps.map.camera.and.time.stamp.ads.AdRemoteConfig
 import com.gps.map.camera.and.time.stamp.ads.AdsManager
 import com.gps.map.camera.and.time.stamp.ads.banner_all
+import com.gps.map.camera.and.time.stamp.ui.rating.RateAppManager
 import com.gps.map.camera.and.time.stamp.utils.location.GpsLocationProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -153,7 +154,18 @@ class StampTemplateActivity : AppCompatActivity() {
             holder.findViewById<FrameLayout>(R.id.template_item_preview_host).addView(image, FrameLayout.LayoutParams(-1, -1))
             list.addView(holder)
         }
-        if (showToast) Toast.makeText(this, R.string.template_saved, Toast.LENGTH_SHORT).show()
+        if (showToast) {
+            Toast.makeText(this, R.string.template_saved, Toast.LENGTH_SHORT).show()
+            // Wait until the rebuilt Stamp List has completed its layout before
+            // launching the automatic rate activity. Starting it in the same
+            // setContentView pass can be lost while the editor view is being
+            // replaced.
+            findViewById<View>(R.id.template_list_state).post {
+                if (!isFinishing && !isDestroyed) {
+                    RateAppManager.maybeShowAutomaticRateDialog(this)
+                }
+            }
+        }
     }
 
     private fun showSettings(loadSaved: Boolean = true) {
@@ -401,6 +413,7 @@ class StampTemplateActivity : AppCompatActivity() {
     private fun saveSettings() {
         StampCustomizationStore.save(this, draft.copy(templateKey = selectedKey))
         dirty = false
+        RateAppManager.markTemplateSaved()
         showList(true)
     }
 

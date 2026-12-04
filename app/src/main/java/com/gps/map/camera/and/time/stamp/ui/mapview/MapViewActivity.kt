@@ -48,6 +48,7 @@ import com.google.android.gms.maps.model.Marker
 import com.google.android.gms.maps.model.MarkerOptions
 import com.gps.map.camera.and.time.stamp.R
 import com.gps.map.camera.and.time.stamp.ads.AdsManager
+import com.gps.map.camera.and.time.stamp.ui.rating.RateAppManager
 import com.gps.map.camera.and.time.stamp.ads.bindNativeAllAd
 import com.gps.map.camera.and.time.stamp.bases.ext.isNetwork
 import com.gps.map.camera.and.time.stamp.ui.earthview.EarthPlace
@@ -149,6 +150,7 @@ class MapViewActivity : AppCompatActivity(), OnMapReadyCallback, GoogleMap.OnMar
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        RateAppManager.beginMapFeatureSession(this)
         setContentView(R.layout.activity_map_view)
         AdsManager.loadNativeAll(this, R.layout.layout_native_ad_small)
         bindNativeAllAd(this, findViewById(R.id.native_all_container))
@@ -189,7 +191,13 @@ class MapViewActivity : AppCompatActivity(), OnMapReadyCallback, GoogleMap.OnMar
         renderRecentSearches()
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                AdsManager.showInterHomeBack(this@MapViewActivity, onAction = { _ ->
+                AdsManager.showInterHomeBack(this@MapViewActivity, onAction = { adWasShown ->
+                    if (adWasShown) {
+                        RateAppManager.skipAutomaticTriggerForInterstitial()
+                    } else {
+                        RateAppManager.completeMapFeatureSession()
+                        RateAppManager.prepareWidgetTriggerForHome()
+                    }
                     finish()
                 })
             }

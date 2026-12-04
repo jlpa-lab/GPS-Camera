@@ -48,6 +48,7 @@ import com.gps.map.camera.and.time.stamp.ui.stamptemplate.StampRenderer
 import com.gps.map.camera.and.time.stamp.ui.stamptemplate.StampTemplateCatalog
 import com.gps.map.camera.and.time.stamp.ui.stamptemplate.TemplatePosition
 import com.gps.map.camera.and.time.stamp.ui.stamptemplate.OpenMeteoWeather
+import com.gps.map.camera.and.time.stamp.ui.rating.RateAppManager
 import com.gps.map.camera.and.time.stamp.ui.stamptemplate.WeatherSnapshot
 import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.GoogleMap
@@ -254,9 +255,7 @@ class CameraStampEditorActivity : AppCompatActivity(), OnMapReadyCallback {
 
         findViewById<View>(R.id.editor_back).setOnClickListener { finish() }
         findViewById<TextView>(R.id.editor_save).setOnClickListener {
-            AdsManager.showInterAll(this) {
-                saveEditedPhoto()
-            }
+            AdsManager.showInterAll(this) { saveEditedPhoto() }
         }
         findViewById<ImageButton>(R.id.editor_fullscreen).setOnClickListener { openFullscreenPreview() }
         findViewById<TextView>(R.id.editor_tab_details).setOnClickListener {
@@ -1070,6 +1069,7 @@ class CameraStampEditorActivity : AppCompatActivity(), OnMapReadyCallback {
             writeExif(temporaryOutput)
             failureStage = "saving the photo to the gallery"
             val finalUri = insertPhoto(temporaryOutput)
+            RateAppManager.markGpsPhotoSaved()
             val savedPhotoIntent = Intent(this, CameraSavedPhotoActivity::class.java).apply {
                 putExtra(CameraActivity.EXTRA_PHOTO_URI, finalUri.toString())
                 putExtra(CameraActivity.EXTRA_LATITUDE, latitude)

@@ -44,6 +44,7 @@ import com.gps.map.camera.and.time.stamp.databinding.ActivitySplashBinding
 import com.gps.map.camera.and.time.stamp.ui.uninstall.ShortcutManager
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.gps.map.camera.and.time.stamp.utils.Routes
+import com.gps.map.camera.and.time.stamp.ui.rating.RateAppManager
 import com.gps.map.camera.and.time.stamp.widget.WidgetFlow
 import com.onesignal.OneSignal
 
@@ -422,6 +423,7 @@ class SplashActivity : AppCompatActivity() , RemoteConfigUtils.Listener {
         if (!widgetPinFlowStarted || isFinishing || isDestroyed) return
         val widgetType = intent.getStringExtra(WidgetFlow.EXTRA_WIDGET_TYPE).orEmpty()
         if (WidgetFlow.isAdded(this, widgetType)) {
+            RateAppManager.markWidgetAdded(this)
             openWidgetFeature(widgetType)
         } else {
             requestWidgetPin(widgetType)

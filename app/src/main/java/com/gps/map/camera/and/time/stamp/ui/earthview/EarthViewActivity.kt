@@ -40,6 +40,7 @@ import com.google.android.gms.maps.model.MarkerOptions
 import com.gps.map.camera.and.time.stamp.R
 import com.gps.map.camera.and.time.stamp.app.AppConstants
 import com.gps.map.camera.and.time.stamp.ads.AdsManager
+import com.gps.map.camera.and.time.stamp.ui.rating.RateAppManager
 import com.gps.map.camera.and.time.stamp.ads.bindNativeAllAd
 import com.gps.map.camera.and.time.stamp.bases.ext.isNetwork
 import com.gps.map.camera.and.time.stamp.ui.streetview.StreetViewActivity
@@ -136,6 +137,7 @@ class EarthViewActivity : AppCompatActivity(), OnMapReadyCallback {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        RateAppManager.beginMapFeatureSession(this)
         if (redirectLegacyShortcut()) return
         setContentView(R.layout.activity_earth_view)
         AdsManager.loadNativeAll(this, R.layout.layout_native_ad_small)
@@ -176,14 +178,22 @@ class EarthViewActivity : AppCompatActivity(), OnMapReadyCallback {
         searchResults.adapter = placeAdapter
         selectedPlace = readInitialPlace()
 
-        findViewById<View>(R.id.earth_view_back).setOnClickListener { finish() }
+        findViewById<View>(R.id.earth_view_back).setOnClickListener {
+            onBackPressedDispatcher.onBackPressed()
+        }
         searchIcon.setOnClickListener { startSearch() }
         findViewById<View>(R.id.earth_view_search_button).setOnClickListener {
             searchPlace(searchInput.text.toString(), showKeyboard = false)
         }
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                AdsManager.showInterHomeBack(this@EarthViewActivity, onAction = { _ ->
+                AdsManager.showInterHomeBack(this@EarthViewActivity, onAction = { adWasShown ->
+                    if (adWasShown) {
+                        RateAppManager.skipAutomaticTriggerForInterstitial()
+                    } else {
+                        RateAppManager.completeMapFeatureSession()
+                        RateAppManager.prepareWidgetTriggerForHome()
+                    }
                     finish()
                 })
             }

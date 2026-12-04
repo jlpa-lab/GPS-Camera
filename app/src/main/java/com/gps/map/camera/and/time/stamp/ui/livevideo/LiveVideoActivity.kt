@@ -23,6 +23,7 @@ import com.gps.map.camera.and.time.stamp.MainActivity
 import com.gps.map.camera.and.time.stamp.R
 import com.gps.map.camera.and.time.stamp.ads.AdsManager
 import com.gps.map.camera.and.time.stamp.ads.bindNativeAllAd
+import com.gps.map.camera.and.time.stamp.ui.rating.RateAppManager
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
@@ -79,6 +80,7 @@ class LiveVideoActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        RateAppManager.beginMapFeatureSession(this)
         setContentView(R.layout.activity_live_video)
         AdsManager.loadNativeAll(this, R.layout.layout_native_ad_small)
         bindNativeAllAd(this, findViewById(R.id.native_all_container))
@@ -98,10 +100,9 @@ class LiveVideoActivity : AppCompatActivity() {
 
         videoList.adapter = adapter
         videoList.setHasFixedSize(true)
-        findViewById<View>(R.id.live_video_back).setOnClickListener { returnToHome() }
-        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() = returnToHome()
-        })
+        findViewById<View>(R.id.live_video_back).setOnClickListener {
+            onBackPressedDispatcher.onBackPressed()
+        }
 
         val tabs = mapOf(
             R.id.live_video_tab_popular to VideoTab.POPULAR,
@@ -120,8 +121,14 @@ class LiveVideoActivity : AppCompatActivity() {
         updateTabSelection()
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                AdsManager.showInterHomeBack(this@LiveVideoActivity, onAction = { _ ->
-                    finish()
+                AdsManager.showInterHomeBack(this@LiveVideoActivity, onAction = { adWasShown ->
+                    if (adWasShown) {
+                        RateAppManager.skipAutomaticTriggerForInterstitial()
+                    } else {
+                        RateAppManager.completeMapFeatureSession()
+                        RateAppManager.prepareWidgetTriggerForHome()
+                    }
+                    returnToHome()
                 })
             }
         })

@@ -44,6 +44,7 @@ import com.google.android.gms.maps.model.StreetViewPanoramaLocation
 import com.google.android.gms.maps.model.RoundCap
 import com.gps.map.camera.and.time.stamp.R
 import com.gps.map.camera.and.time.stamp.ads.AdsManager
+import com.gps.map.camera.and.time.stamp.ui.rating.RateAppManager
 import com.gps.map.camera.and.time.stamp.ads.bindNativeAllAd
 import com.gps.map.camera.and.time.stamp.ui.earthview.EarthPlace
 import com.gps.map.camera.and.time.stamp.ui.earthview.EarthPlaceSearch
@@ -135,6 +136,7 @@ class StreetViewActivity : AppCompatActivity(), OnMapReadyCallback,
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        RateAppManager.beginMapFeatureSession(this)
         setContentView(R.layout.activity_street_view)
         AdsManager.loadNativeAll(this, R.layout.layout_native_ad_small)
         bindNativeAllAd(this, findViewById(R.id.native_all_container))
@@ -152,7 +154,13 @@ class StreetViewActivity : AppCompatActivity(), OnMapReadyCallback,
         bindActions()
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                AdsManager.showInterHomeBack(this@StreetViewActivity, onAction = { _ ->
+                AdsManager.showInterHomeBack(this@StreetViewActivity, onAction = { adWasShown ->
+                    if (adWasShown) {
+                        RateAppManager.skipAutomaticTriggerForInterstitial()
+                    } else {
+                        RateAppManager.completeMapFeatureSession()
+                        RateAppManager.prepareWidgetTriggerForHome()
+                    }
                     finish()
                 })
             }
@@ -446,11 +454,11 @@ class StreetViewActivity : AppCompatActivity(), OnMapReadyCallback,
             if (streetSearchMode) {
                 hideStreetSearch()
             } else if (state == ScreenState.PANORAMA) {
-                finish()
+                onBackPressedDispatcher.onBackPressed()
             } else if (mapFullscreen) {
                 toggleMapFullscreen()
             } else {
-                finish()
+                onBackPressedDispatcher.onBackPressed()
             }
         }
         findViewById<ImageButton>(R.id.street_view_map_fullscreen)

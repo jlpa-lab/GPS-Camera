@@ -21,6 +21,7 @@ import androidx.viewpager2.widget.ViewPager2
 import com.gps.map.camera.and.time.stamp.MainActivity
 import com.gps.map.camera.and.time.stamp.R
 import com.gps.map.camera.and.time.stamp.ads.AdsManager
+import com.gps.map.camera.and.time.stamp.ui.rating.RateAppManager
 import com.gps.map.camera.and.time.stamp.utils.Routes
 import com.gps.map.camera.and.time.stamp.widget.WidgetFlow
 
@@ -57,7 +58,9 @@ class WidgetFragment : Fragment(R.layout.fragment_widget) {
         requireActivity().onBackPressedDispatcher.addCallback(viewLifecycleOwner, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 AdsManager.showInterHomeBack(requireActivity(), onAction = { _ ->
-                    requireActivity().finish()
+                    if (!RateAppManager.maybeShowAutomaticRateDialogOnBack(requireActivity())) {
+                        requireActivity().finish()
+                    }
                 })
             }
         })

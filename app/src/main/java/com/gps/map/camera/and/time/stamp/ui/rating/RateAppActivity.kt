@@ -14,9 +14,11 @@ import android.widget.*
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
 import com.google.android.play.core.review.ReviewManagerFactory
+import com.gps.map.camera.and.time.stamp.BuildConfig
 import com.gps.map.camera.and.time.stamp.R
 import com.gps.map.camera.and.time.stamp.localization.LocaleManager
 import com.gps.map.camera.and.time.stamp.network.TrackerBackendClient
+import com.gps.map.camera.and.time.stamp.pref.AppSharedPreferencesApp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -66,21 +68,41 @@ class RateAppActivity : AppCompatActivity() {
         later = findViewById(R.id.rate_later)
         rate_feedback_container = findViewById(R.id.rate_feedback_container)
         findViewById<View>(R.id.rate_close).setOnClickListener {
-            RateAppManager.onRateDialogDismissed(); closeRateDialog()
+            RateAppManager.onRateDialogDismissed(this, entryPoint); closeRateDialog()
         }
         later.setOnClickListener {
-            RateAppManager.onRateDialogDismissed()
+            RateAppManager.onRateDialogDismissed(this, entryPoint)
             closeRateDialog()
         }
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                RateAppManager.onRateDialogDismissed()
+                RateAppManager.onRateDialogDismissed(this@RateAppActivity, entryPoint)
                 closeRateDialog()
             }
         })
-        showStart()
+        if (entryPoint == RateAppManager.EntryPoint.SETTINGS &&
+            AppSharedPreferencesApp(this).isRate
+        ) {
+            showAlreadyRated()
+        } else {
+            showStart()
+        }
         stars.visibility = View.VISIBLE;
         rate_feedback_container.visibility = View.GONE;
+    }
+
+    private fun showAlreadyRated() {
+        configure(
+            R.drawable.ic_rate_glad,
+            getString(R.string.rate_already_rated_title),
+            getString(R.string.rate_already_rated_detail)
+        )
+        stars.visibility = View.GONE
+        rate_feedback_container.visibility = View.GONE
+        action.visibility = View.GONE
+        later.visibility = View.VISIBLE
+        later.setText(android.R.string.ok)
+        later.setOnClickListener { closeRateDialog() }
     }
 
     private fun showStart() {
@@ -139,9 +161,6 @@ class RateAppActivity : AppCompatActivity() {
             feedback.error = getString(R.string.rate_feedback_required); return
         }
         if (submitting) return
-        // Negative feedback is not a permanent rating. It only suppresses
-        // another prompt until the next app session.
-        RateAppManager.onNegativeFeedbackSubmitted()
         submitting = true; action.isEnabled = false; action.setText(R.string.rate_saving)
         CoroutineScope(Dispatchers.Main).launch {
             runCatching {
@@ -150,6 +169,7 @@ class RateAppActivity : AppCompatActivity() {
             ).submitFeedback(rating, text) }
                 .onSuccess {
                     Toast.makeText(this@RateAppActivity, R.string.rate_feedback_thanks, Toast.LENGTH_SHORT).show()
+                    openFeedbackEmail(text)
                     finish()
                 }
                 .onFailure {
@@ -180,6 +200,10 @@ class RateAppActivity : AppCompatActivity() {
                 )
                 setOnClickListener {
                     rating = index + 1
+                    // A selected rating is the internal Rated state, even if
+                    // the user still needs to submit low-star feedback or
+                    // complete the Google review flow.
+                    RateAppManager.onUserRated(this@RateAppActivity)
                     // First show the rating result. For 1–3 stars, the result
                     // screen exposes "Give Feedback", which opens the form.
                     showResult()
@@ -203,6 +227,18 @@ class RateAppActivity : AppCompatActivity() {
                 reviewManager.launchReviewFlow(this, info).addOnCompleteListener { finish() }
             }.addOnFailureListener { finish() }
         }.onFailure { finish() }
+    }
+
+    private fun openFeedbackEmail(feedbackText: String) {
+        val subject = "${getString(R.string.app_name)} ${BuildConfig.VERSION_NAME} Feedback"
+        val emailIntent = Intent(Intent.ACTION_SENDTO).apply {
+            data = Uri.parse("mailto:")
+            putExtra(Intent.EXTRA_SUBJECT, subject)
+            putExtra(Intent.EXTRA_TEXT, feedbackText)
+        }
+        if (emailIntent.resolveActivity(packageManager) != null) {
+            runCatching { startActivity(emailIntent) }
+        }
     }
 
     private fun closeRateDialog() {

@@ -25,6 +25,7 @@ import com.gps.map.camera.and.time.stamp.ads.AdsManager
 import com.gps.map.camera.and.time.stamp.pref.AppSharedPreferencesApp
 import com.gps.map.camera.and.time.stamp.ui.settings.MeasurementUnit
 import com.gps.map.camera.and.time.stamp.ui.settings.MeasurementFormatter
+import com.gps.map.camera.and.time.stamp.ui.rating.RateAppManager
 import com.gps.map.camera.and.time.stamp.utils.location.GpsLocationProvider
 import java.util.Locale
 import kotlin.math.abs
@@ -195,6 +196,7 @@ class AreaMeasurementActivity : AppCompatActivity(), OnMapReadyCallback {
         screenState = ScreenState.RESULT
         updateResultValues()
         updateScreenState()
+        RateAppManager.markAreaMeasurementCompleted()
     }
 
     private fun showEditingState() {

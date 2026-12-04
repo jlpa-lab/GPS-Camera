@@ -769,6 +769,15 @@ object AdsManager {
     }
 
     fun showInterAll(context: Context, ignoreLimit: Boolean = false, onAction: () -> Unit) {
+        showInterAllWithResult(context, ignoreLimit) { onAction() }
+    }
+
+    /** Shows the interstitial and reports whether it was actually displayed. */
+    fun showInterAllWithResult(
+        context: Context,
+        ignoreLimit: Boolean = false,
+        onAction: (adWasShown: Boolean) -> Unit,
+    ) {
         val interstitial = interAllAdLive.value
         val allowShow = (ignoreLimit || ERainAd.getInstance()
             .getShouldDisplayInterWelcomeBack(AdRemoteConfig.inter_all.enableUaCheck)
@@ -781,11 +790,11 @@ object AdsManager {
                     override fun onNextAction() {
                         super.onNextAction()
                         interAllAdLive = MutableLiveData()
-                        onAction()
+                        onAction(true)
                     }
                 }, false)
         } else {
-            onAction()
+            onAction(false)
         }
     }
 

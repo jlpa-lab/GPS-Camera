@@ -62,6 +62,7 @@ import com.gps.map.camera.and.time.stamp.ui.stamptemplate.StampCustomization
 import com.gps.map.camera.and.time.stamp.ui.stamptemplate.StampCustomizationStore
 import com.gps.map.camera.and.time.stamp.ui.stamptemplate.StampOverlayView
 import com.gps.map.camera.and.time.stamp.ui.stamptemplate.StampRenderData
+import com.gps.map.camera.and.time.stamp.ui.rating.RateAppManager
 import com.gps.map.camera.and.time.stamp.ui.welcome.WelcomeActivity
 import com.gps.map.camera.and.time.stamp.utils.location.LocationDisabledDialog
 import java.io.File
@@ -292,6 +293,7 @@ class CameraActivity : AppCompatActivity() {
     }
     override fun onResume() {
         super.onResume()
+        RateAppManager.maybeShowAutomaticRateDialog(this)
         orientationEventListener?.enable()
         if (::templateOverlay.isInitialized) {
             stampCustomization = StampCustomizationStore.read(this)

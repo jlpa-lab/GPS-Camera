@@ -728,6 +728,8 @@
     <string name="rate_google_prompt">Would you like to rate us on Google Play?</string>
     <string name="rate_google">Rate on Google Play</string>
     <string name="rate_give_feedback">Give feedback</string>
+    <string name="rate_already_rated_title">Thanks for your rating!</string>
+    <string name="rate_already_rated_detail">You have already rated this app.</string>
     <string name="photo_template">Photo template</string>
     <string name="place_type_country">Country</string>
     <string name="live_location_new_york">New York, USA</string>
