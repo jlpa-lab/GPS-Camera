@@ -59,7 +59,7 @@ class WidgetFragment : Fragment(R.layout.fragment_widget) {
             override fun handleOnBackPressed() {
                 AdsManager.showInterHomeBack(requireActivity(), onAction = { _ ->
                     if (!RateAppManager.maybeShowAutomaticRateDialogOnBack(requireActivity())) {
-                        requireActivity().finish()
+                        (requireActivity() as? MainActivity)?.returnToHome()
                     }
                 })
             }

@@ -32,6 +32,11 @@
     <string name="notification_danger_zone">danger zone</string>
 
     <string name="press_back_again_to_exit">Press back again to exit</string>
+    <string name="exit_app_title">Exit GPS Camera?</string>
+    <string name="exit_app_message">Are you sure you want to close the app?</string>
+    <string name="exit_app_cancel">Cancel</string>
+    <string name="exit_app_action">Exit</string>
+    <string name="editor_one_feature_required">At least one feature needs to be selected</string>
 
     <string name="language_title">Language</string>
     <string name="confirm_language">Confirm selected language</string>

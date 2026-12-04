@@ -24,6 +24,7 @@ import android.widget.ScrollView
 import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.res.ResourcesCompat
@@ -69,6 +70,11 @@ class StampTemplateActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                handleBackNavigation()
+            }
+        })
         selectedKey = StampCustomizationStore.selectedTemplate(this)
         showList(false)
         requestLiveContext()
@@ -128,7 +134,9 @@ class StampTemplateActivity : AppCompatActivity() {
         loadStampTemplateBanner()
         findViewById<TextView>(R.id.template_title).setText(R.string.tool_template)
         findViewById<TextView>(R.id.template_save).visibility = View.GONE
-        findViewById<ImageButton>(R.id.template_back).setOnClickListener { finish() }
+        findViewById<ImageButton>(R.id.template_back).setOnClickListener {
+            onBackPressedDispatcher.onBackPressed()
+        }
         findViewById<View>(R.id.template_list_state).visibility = View.VISIBLE
         findViewById<View>(R.id.template_settings_state).visibility = View.GONE
         val list = findViewById<LinearLayout>(R.id.template_list)
@@ -420,14 +428,17 @@ class StampTemplateActivity : AppCompatActivity() {
     private fun rounded(color: Int, radius: Int) = GradientDrawable().apply { setColor(color); cornerRadius = dp(radius).toFloat() }
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
 
-    override fun onBackPressed() {
+    private fun handleBackNavigation() {
         if (dirty) AlertDialog.Builder(this)
             .setTitle(R.string.template_discard_title)
             .setMessage(R.string.template_discard_message)
             .setNegativeButton(R.string.template_keep_editing, null)
-            .setPositiveButton(R.string.template_discard) { _, _ -> showList(false) }
+            .setPositiveButton(R.string.template_discard) { _, _ ->
+                dirty = false
+                showList(false)
+            }
             .show()
-        else super.onBackPressed()
+        else finish()
     }
 
     private class StampPreviewView(context: Context) : View(context) {

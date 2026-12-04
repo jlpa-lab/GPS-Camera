@@ -33,6 +33,7 @@ object AdsManager {
 
     private const val WELCOME_AD_SHOW_FALLBACK_TIMEOUT_MS = 2_500L
     private const val NATIVE_AD_SHIMMER_TIMEOUT_MS = 58_000L
+    private const val BANNER_SHIMMER_TIMEOUT_MS = 15_000L
 
     val nativeLanguageAdLive = MutableLiveData<ApNativeAd?>()
     val nativeLanguageClickAdLive = MutableLiveData<ApNativeAd?>()
@@ -812,6 +813,20 @@ object AdsManager {
         }
         if (adUnitConfig.isEnable && RemoteConfigUtils.getShowAds()) {
             removeBannerView(activity, frAds)
+            val timeoutHandler = Handler(Looper.getMainLooper())
+            var bannerResolved = false
+            fun resolveBanner() {
+                if (bannerResolved) return
+                bannerResolved = true
+                timeoutHandler.removeCallbacksAndMessages(null)
+            }
+            timeoutHandler.postDelayed({
+                if (!bannerResolved) {
+                    frAds.visibility = View.GONE
+                    Timber.tag("AdsManager_Banner")
+                        .d("Hiding banner shimmer after timeout on ${activity.javaClass.simpleName}")
+                }
+            }, BANNER_SHIMMER_TIMEOUT_MS)
             AdAnalytics.requested(adUnitConfig.key, "banner", adUnitConfig.id)
             if (isCollapse) ERainAd.getInstance().loadCollapsibleBanner(
                 activity,
@@ -820,6 +835,8 @@ object AdsManager {
                 object : AdCallback() {
                     override fun onAdLoaded() {
                         super.onAdLoaded()
+                        resolveBanner()
+                        frAds.visibility = View.VISIBLE
                         findLoadedBannerView(frAds)?.setOnPaidEventListener { value ->
                             AdAnalytics.revenuePaid(adUnitConfig.key, "banner", value, adUnitConfig.id)
                         }
@@ -840,6 +857,7 @@ object AdsManager {
 
                     override fun onAdFailedToLoad(i: LoadAdError?) {
                         super.onAdFailedToLoad(i)
+                        resolveBanner()
                         AdAnalytics.failedToLoad(adUnitConfig.key, "banner", i?.message, adUnitConfig.id)
                         frAds.visibility = View.GONE
                         Timber.tag("AdsManager_Banner")
@@ -850,6 +868,8 @@ object AdsManager {
                 .loadBanner(activity, adUnitConfig.id, object : AdCallback() {
                     override fun onAdLoaded() {
                         super.onAdLoaded()
+                        resolveBanner()
+                        frAds.visibility = View.VISIBLE
                         findLoadedBannerView(frAds)?.setOnPaidEventListener { value ->
                             AdAnalytics.revenuePaid(adUnitConfig.key, "banner", value, adUnitConfig.id)
                         }
@@ -870,6 +890,7 @@ object AdsManager {
 
                     override fun onAdFailedToLoad(i: LoadAdError?) {
                         super.onAdFailedToLoad(i)
+                        resolveBanner()
                         AdAnalytics.failedToLoad(adUnitConfig.key, "banner", i?.message, adUnitConfig.id)
                         frAds.visibility = View.GONE
                         Timber.tag("AdsManager_Banner")
@@ -927,6 +948,7 @@ object AdsManager {
                 .inflate(R.layout.layout_banner_control, null)
             frAds.removeAllViews()
             frAds.addView(shimmerFrameLayout)
+            frAds.visibility = View.VISIBLE
         } catch (_: Exception) {
         }
     }

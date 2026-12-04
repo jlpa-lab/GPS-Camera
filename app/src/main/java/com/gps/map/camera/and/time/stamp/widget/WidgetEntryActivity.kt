@@ -6,6 +6,7 @@ import android.os.Bundle
 import android.util.Log
 import com.gps.map.camera.and.time.stamp.GlobalApplication
 import com.gps.map.camera.and.time.stamp.app.ResumeAdsEntryRule
+import com.gps.map.camera.and.time.stamp.ui.rating.RateAppManager
 import com.gps.map.camera.and.time.stamp.ui.splash.SplashActivity
 import com.gps.map.camera.and.time.stamp.ui.welcome.WelcomeActivity
 
@@ -15,6 +16,7 @@ class WidgetEntryActivity : Activity() {
         super.onCreate(savedInstanceState)
 
         try {
+            RateAppManager.activatePendingWidgetTrigger(this)
             val currentActivity = GlobalApplication.currentActivity
             val isAppInBackground = currentActivity != null &&
                     currentActivity !== this &&

@@ -23,6 +23,7 @@ object RateAppManager {
     private var automaticLaunchInProgress = false
     private var pendingTrigger: AutomaticTrigger? = null
     private var showWidgetTriggerOnBack = false
+    private var widgetTargetReturnedToHome = false
     private var mapFeatureStartedAt: Long? = null
     private var mapFeatureInterstitialShown = false
     private var skipNextAutomaticTrigger = false
@@ -36,7 +37,6 @@ object RateAppManager {
 
     /** Called when the user enters Earth, Street, Live, or Map View. */
     fun beginMapFeatureSession(context: Context? = null) {
-        context?.let(::restorePendingWidgetTrigger)
         mapFeatureStartedAt = SystemClock.elapsedRealtime()
         mapFeatureInterstitialShown = false
     }
@@ -52,15 +52,14 @@ object RateAppManager {
         }
     }
 
-    /** The launcher callback has confirmed that at least one widget now exists. */
+    /** Records that a widget was added; the trigger is armed on a widget tap. */
     fun markWidgetAdded(context: Context? = null) {
-        if (markAutomaticTrigger(AutomaticTrigger.WIDGET_ADDED)) {
-            showWidgetTriggerOnBack = true
-            context?.getSharedPreferences(RATE_PREFS, Context.MODE_PRIVATE)
-                ?.edit()
-                ?.putBoolean(PENDING_WIDGET_RATE, true)
-                ?.apply()
-        }
+        if (context == null || AppSharedPreferencesApp(context).isRate || shownThisSession) return
+        if (automaticTriggerPending || automaticLaunchInProgress) return
+        context.getSharedPreferences(RATE_PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(PENDING_WIDGET_RATE, true)
+            .apply()
     }
 
     fun markConnectionAdded() {
@@ -86,33 +85,58 @@ object RateAppManager {
         pendingTrigger = trigger
         automaticTriggerPending = true
         automaticLaunchInProgress = false
+        widgetTargetReturnedToHome = false
         return true
     }
 
     fun shouldShowAutomaticRateDialog(context: Context): Boolean {
-        restorePendingWidgetTrigger(context)
         return !AppSharedPreferencesApp(context).isRate && !shownThisSession &&
             automaticTriggerPending && !automaticLaunchInProgress
     }
 
     /** Shows a pending prompt when the user has returned to the previous screen. */
     fun maybeShowAutomaticRateDialog(activity: Activity): Boolean {
-        restorePendingWidgetTrigger(activity)
-        if (showWidgetTriggerOnBack || !claimAutomaticRateDialog(activity)) return false
+        if (showWidgetTriggerOnBack ||
+            (pendingTrigger == AutomaticTrigger.WIDGET_ADDED && !widgetTargetReturnedToHome)
+        ) return false
+        if (!claimAutomaticRateDialog(activity)) return false
         return launchAutomaticRateDialog(activity)
     }
 
     /** Widget additions intentionally wait until the user presses Back after using the app. */
     fun maybeShowAutomaticRateDialogOnBack(activity: Activity): Boolean {
-        restorePendingWidgetTrigger(activity)
         if (!showWidgetTriggerOnBack || !claimAutomaticRateDialog(activity)) return false
         return launchAutomaticRateDialog(activity)
+    }
+
+    /** Arms Trigger 5 only after the launcher widget actually opens the app. */
+    fun activatePendingWidgetTrigger(context: Context) {
+        if (AppSharedPreferencesApp(context).isRate || shownThisSession) return
+        if (automaticTriggerPending) {
+            if (pendingTrigger == AutomaticTrigger.WIDGET_ADDED) {
+                showWidgetTriggerOnBack = true
+                widgetTargetReturnedToHome = false
+            }
+            return
+        }
+
+        val pending = context.getSharedPreferences(RATE_PREFS, Context.MODE_PRIVATE)
+            .getBoolean(PENDING_WIDGET_RATE, false)
+        if (!pending) return
+
+        pendingTrigger = AutomaticTrigger.WIDGET_ADDED
+        automaticTriggerPending = true
+        automaticLaunchInProgress = false
+        showWidgetTriggerOnBack = true
+        widgetTargetReturnedToHome = false
+        clearPersistedWidgetTrigger(context)
     }
 
     /** Releases a widget trigger so Home can show it after the target closes. */
     fun prepareWidgetTriggerForHome() {
         if (showWidgetTriggerOnBack && automaticTriggerPending) {
             showWidgetTriggerOnBack = false
+            widgetTargetReturnedToHome = true
         }
     }
 
@@ -131,7 +155,6 @@ object RateAppManager {
 
     /** Claims the first automatic prompt before starting its Activity. */
     fun claimAutomaticRateDialog(context: Context): Boolean {
-        restorePendingWidgetTrigger(context)
         if (AppSharedPreferencesApp(context).isRate || shownThisSession ||
             !automaticTriggerPending || automaticLaunchInProgress
         ) return false
@@ -169,6 +192,7 @@ object RateAppManager {
         automaticLaunchInProgress = false
         pendingTrigger = null
         showWidgetTriggerOnBack = false
+        widgetTargetReturnedToHome = false
         skipNextAutomaticTrigger = false
         clearPersistedWidgetTrigger(context)
         return true
@@ -181,6 +205,7 @@ object RateAppManager {
         automaticLaunchInProgress = false
         pendingTrigger = null
         showWidgetTriggerOnBack = false
+        widgetTargetReturnedToHome = false
         skipNextAutomaticTrigger = false
         clearPersistedWidgetTrigger(context)
     }
@@ -196,6 +221,7 @@ object RateAppManager {
             automaticLaunchInProgress = false
             pendingTrigger = null
             showWidgetTriggerOnBack = false
+            widgetTargetReturnedToHome = false
             skipNextAutomaticTrigger = false
             clearPersistedWidgetTrigger(context)
         }
@@ -218,20 +244,10 @@ object RateAppManager {
         automaticLaunchInProgress = false
         pendingTrigger = null
         showWidgetTriggerOnBack = false
+        widgetTargetReturnedToHome = false
         skipNextAutomaticTrigger = false
         mapFeatureStartedAt = null
         mapFeatureInterstitialShown = false
-    }
-
-    private fun restorePendingWidgetTrigger(context: Context) {
-        if (shownThisSession || automaticTriggerPending) return
-        val pending = context.getSharedPreferences(RATE_PREFS, Context.MODE_PRIVATE)
-            .getBoolean(PENDING_WIDGET_RATE, false)
-        if (pending) {
-            pendingTrigger = AutomaticTrigger.WIDGET_ADDED
-            automaticTriggerPending = true
-            showWidgetTriggerOnBack = true
-        }
     }
 
     private fun clearPersistedWidgetTrigger(context: Context) {

@@ -572,8 +572,8 @@ class StreetViewActivity : AppCompatActivity(), OnMapReadyCallback,
             if (location == null) {
                 // The SDK can emit a transient null while it changes from the
                 // previous panorama to the newly requested one. Do not turn
-                // that intermediate callback into a false "no coverage"
-                // result; requestPanorama() owns the timeout and final state.
+                // that intermediate callback into a false result. The request
+                // timeout below owns the final no-coverage state.
                 panoramaHasLocation = false
             } else {
                 panoramaHasLocation = true
@@ -698,10 +698,13 @@ class StreetViewActivity : AppCompatActivity(), OnMapReadyCallback,
         state = ScreenState.PANORAMA
         val hasPreview = selectedPlace != null &&
             panorama != null && panoramaHasLocation
+        dragHint.background = null
         dragHint.visibility = if (hasPreview) View.GONE else View.VISIBLE
-        // Keep the live panorama surface attached while it is loading. The
-        // loading hint remains over it until a panorama callback succeeds.
+        // Keep the SDK surface attached while it resolves a panorama. Hiding
+        // StreetViewPanoramaView can prevent Google Maps from completing its
+        // callback, which makes a valid blue-road panorama look unavailable.
         panoramaView.visibility = if (selectedPlace != null) View.VISIBLE else View.GONE
+        if (!hasPreview) dragHint.bringToFront()
         panoramaLocation.visibility = if (hasPreview) View.VISIBLE else View.GONE
         panoramaFullscreen.visibility = if (hasPreview) View.VISIBLE else View.GONE
         panoramaSplitView.visibility = if (panoramaFullscreenMode && hasPreview) View.VISIBLE else View.GONE
@@ -714,6 +717,9 @@ class StreetViewActivity : AppCompatActivity(), OnMapReadyCallback,
             hintIcon.setPadding(dp(20), dp(20), dp(20), dp(20))
             hintTitle.setText(R.string.street_view_title)
             hintMessage.setText(R.string.street_view_loading_message)
+            hintTitle.setTextColor(getColor(R.color.primary_text_color))
+            hintMessage.setTextColor(getColor(R.color.color_rate_description_text))
+            tryAnotherRoad.setTextColor(getColor(R.color.primary_text_color))
         }
     }
 
@@ -742,11 +748,16 @@ class StreetViewActivity : AppCompatActivity(), OnMapReadyCallback,
         panoramaLocation.visibility = View.GONE
         panoramaFullscreen.visibility = View.GONE
         panoramaSplitView.visibility = View.GONE
-        hintIcon.setImageResource(R.drawable.ic_earth_map_error)
+        dragHint.bringToFront()
+        dragHint.background = getDrawable(R.drawable.bg_street_view_no_coverage)
+        hintIcon.setImageResource(R.drawable.ic_street_view_no_coverage)
         hintIcon.background = null
-        hintIcon.setPadding(dp(20), dp(20), dp(20), dp(20))
+        hintIcon.setPadding(0, 0, 0, 0)
         hintTitle.setText(R.string.street_view_no_street_view_title)
         hintMessage.setText(R.string.street_view_no_coverage_message)
+        hintTitle.setTextColor(getColor(R.color.white))
+        hintMessage.setTextColor(getColor(R.color.street_view_no_coverage_subtitle))
+        tryAnotherRoad.setTextColor(getColor(R.color.white))
         tryAnotherRoad.visibility = View.VISIBLE
     }
 

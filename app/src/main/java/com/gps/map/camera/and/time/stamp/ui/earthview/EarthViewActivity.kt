@@ -123,6 +123,7 @@ class EarthViewActivity : AppCompatActivity(), OnMapReadyCallback {
     private var selectedPlace: EarthPlace? = null
     private var googleMap2d: GoogleMap? = null
     private var mapLifecycleEnabled = false
+    private var awaitingStreetViewReturn = false
     private val locationProvider by lazy { GpsLocationProvider(this) }
 
     private val locationPermissionLauncher = registerForActivityResult(
@@ -979,6 +980,7 @@ class EarthViewActivity : AppCompatActivity(), OnMapReadyCallback {
 
     private fun openSelectedPlaceInStreetView() {
         val place = selectedPlace ?: return
+        awaitingStreetViewReturn = true
         startActivity(
             Intent(this, StreetViewActivity::class.java).apply {
                 putExtra(EXTRA_STREET_VIEW_PLACE_NAME, place.name)
@@ -990,6 +992,7 @@ class EarthViewActivity : AppCompatActivity(), OnMapReadyCallback {
     }
 
     private fun openCurrentLocationInStreetView() {
+        awaitingStreetViewReturn = true
         startActivity(
             Intent(this, StreetViewActivity::class.java).apply {
                 putExtra(StreetViewActivity.EXTRA_CURRENT_LOCATION_ONLY, true)
@@ -1061,6 +1064,35 @@ class EarthViewActivity : AppCompatActivity(), OnMapReadyCallback {
         super.onResume()
         worldWindow.onResume()
         if (mapLifecycleEnabled) map2dView.onResume()
+        if (awaitingStreetViewReturn) {
+            awaitingStreetViewReturn = false
+            refreshAfterStreetViewReturn()
+        }
+    }
+
+    /**
+     * WorldWind can keep the old surface size/camera after its child activity
+     * is closed. Re-apply the ConstraintLayout state and camera on the next
+     * frame so the Earth view remains centered and its controls are clickable.
+     */
+    private fun refreshAfterStreetViewReturn() {
+        setViewMode(true)
+        updateMapLayout()
+        mapContainer.requestLayout()
+        worldWindow.requestLayout()
+        worldWindow.post {
+            when {
+                resultMode && selectedPlace != null ->
+                    showPlaceOnGlobe(selectedPlace!!, SEARCH_RANGE_METERS)
+                searchMode && selectedPlace != null ->
+                    showPlaceOnGlobe(selectedPlace!!, SEARCH_RANGE_METERS)
+                selectedPlace != null ->
+                    showPlaceOnGlobe(selectedPlace!!, DEFAULT_GLOBE_RANGE_METERS)
+                else -> resetGlobe()
+            }
+            worldWindow.requestLayout()
+            worldWindow.requestRedraw()
+        }
     }
 
     override fun onPause() {

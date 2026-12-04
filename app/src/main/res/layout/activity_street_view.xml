@@ -212,8 +212,8 @@
 
                     <ImageView
                         android:id="@+id/street_view_hint_icon"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
+                        android:layout_width="52dp"
+                        android:layout_height="52dp"
                         android:src="@drawable/ic_pegman_illustration" />
 
                     <TextView
@@ -225,7 +225,7 @@
                         android:gravity="center"
                         android:text="@string/street_view_drag_title"
                         android:textColor="@color/primary_text_color"
-                        android:textSize="15sp" />
+                        android:textSize="16sp" />
 
                     <TextView
                         android:id="@+id/street_view_hint_message"
@@ -236,7 +236,7 @@
                         android:gravity="center"
                         android:text="@string/street_view_drag_message"
                         android:textColor="@color/color_rate_description_text"
-                        android:textSize="12sp" />
+                        android:textSize="14sp" />
 
                     <TextView
                         android:id="@+id/street_view_try_another_road"

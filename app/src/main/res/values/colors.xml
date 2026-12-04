@@ -80,4 +80,6 @@
     <color name="editor_icon_tile">#182638</color>
     <color name="editor_icon_selected_tile">#285D9F</color>
     <color name="editor_icon">#79B9FF</color>
+    <color name="street_view_no_coverage_background">#1B2D43</color>
+    <color name="street_view_no_coverage_subtitle">#B9C7D9</color>
 </resources>

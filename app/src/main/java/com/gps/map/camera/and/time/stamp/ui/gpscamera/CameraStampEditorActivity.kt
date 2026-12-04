@@ -138,6 +138,11 @@ class CameraStampEditorActivity : AppCompatActivity(), OnMapReadyCallback {
     private var templateVisible = true
     private var isSaving = false
     private var deleteSourceAfterSave = true
+    private val renderFeatureTabIds = setOf(
+        R.id.editor_tab_details,
+        R.id.editor_tab_map,
+        R.id.editor_tab_location
+    )
     private val toolsCameraMode: Boolean
         get() = intent.getBooleanExtra(CameraActivity.EXTRA_TOOLS_CAMERA, false)
     private val savedPreferences by lazy { AppSharedPreferencesApp(applicationContext) }
@@ -362,8 +367,10 @@ class CameraStampEditorActivity : AppCompatActivity(), OnMapReadyCallback {
             }
             val previous = (mapPreview.drawable as? BitmapDrawable)?.bitmap
             latestMapBitmap = bitmap
-            if (stampImageUri == null && !swappedImages) mapPreview.setImageBitmap(bitmap)
-            mapPreview.visibility = View.VISIBLE
+            if (mapCardVisible && stampImageUri == null && !swappedImages) {
+                mapPreview.setImageBitmap(bitmap)
+                mapPreview.visibility = View.VISIBLE
+            }
             // The template stamp always uses the live map. The floating card
             // may independently show a user-selected image.
             templateOverlay.setFloatingImageBitmap(bitmap)
@@ -473,7 +480,7 @@ class CameraStampEditorActivity : AppCompatActivity(), OnMapReadyCallback {
             }
             .setNegativeButton(android.R.string.cancel, null)
             .show()
-        setSelectedTab(R.id.editor_tab_map)
+        selectRenderFeature(R.id.editor_tab_map)
     }
 
     private fun refreshTemplateOverlay() {
@@ -498,16 +505,12 @@ class CameraStampEditorActivity : AppCompatActivity(), OnMapReadyCallback {
     private fun replacePhoto(uri: Uri) {
         hideAddImagePlaceholder()
         sourcePhotoUri = uri
-        stampImageUri = null
-        swappedImages = false
         deleteSourceAfterSave = false
         photoView.setImageURI(uri)
         changeImageOverlay.visibility = View.GONE
-        // Keep the capture's GPS/time stamp and selected template. The picker
-        // replaces only the photo itself.
-        showCurrentLocationMapPreview()
-        updateStandaloneMapVisibility()
-        restoreSelectedTabs(setOf(R.id.editor_tab_photo))
+        // The picker replaces only the photo itself. Keep the current Details,
+        // Map, and Location feature states, including a custom floating image.
+        syncFeatureRendering()
     }
 
     private fun chooseStampPosition() {
@@ -613,29 +616,7 @@ class CameraStampEditorActivity : AppCompatActivity(), OnMapReadyCallback {
     private fun toggleMap() {
         hideAddImagePlaceholder()
         changeImageOverlay.visibility = View.GONE
-        val mapTabEnabled = R.id.editor_tab_map in selectedTabIds
-        if (mapTabEnabled) {
-            mapCardVisible = false
-            mapView.visibility = View.GONE
-            mapPreview.visibility = View.GONE
-            updateStandaloneMapVisibility()
-            setTabEnabled(R.id.editor_tab_map, false)
-            return
-        }
-
-        mapCardVisible = true
-        swappedImages = false
-        useLiveMapInTemplate = true
-        // Returning to Map mode discards the replacement image and restores
-        // the live floating map card.
-        stampImageUri = null
-        photoView.setImageURI(sourcePhotoUri)
-        mapView.visibility = if (mapEnabled) View.VISIBLE else View.GONE
-        updateStandaloneMapVisibility()
-        mapFallback.visibility = View.GONE
-        showCurrentLocationMapPreview()
-        updateTemplateFloatingImage()
-        setTabEnabled(R.id.editor_tab_map, true)
+        toggleRenderFeature(R.id.editor_tab_map)
     }
 
     private fun toggleSwappedImages() {
@@ -664,7 +645,7 @@ class CameraStampEditorActivity : AppCompatActivity(), OnMapReadyCallback {
             mapPreview.visibility = View.VISIBLE
             updateTemplateFloatingImage()
         }
-        setSelectedTab(R.id.editor_tab_position)
+        setActionTabState(R.id.editor_tab_position, swappedImages)
     }
 
     private fun hideAddImagePlaceholder() {
@@ -724,10 +705,7 @@ class CameraStampEditorActivity : AppCompatActivity(), OnMapReadyCallback {
     }
 
     private fun toggleLocationDetails() {
-        locationPillVisible = !locationPillVisible
-        locationPill.text = locationPillText
-        locationPill.visibility = if (locationPillVisible) View.VISIBLE else View.GONE
-        setSelectedTab(R.id.editor_tab_location)
+        toggleRenderFeature(R.id.editor_tab_location)
     }
 
     private fun enableLocationPillDrag() {
@@ -762,26 +740,8 @@ class CameraStampEditorActivity : AppCompatActivity(), OnMapReadyCallback {
 
     private fun showDetailsMode() {
         hideAddImagePlaceholder()
-        templateVisible = !templateVisible
-        templateOverlay.visibility =
-            if (templateVisible) View.VISIBLE else View.GONE
-
         changeImageOverlay.visibility = View.GONE
-        swappedImages = false
-        photoView.setImageURI(sourcePhotoUri)
-        // Details/template visibility must not change the user's Map toggle.
-        // If the floating map was off, keep it off while toggling Details.
-        mapView.visibility = if (mapCardVisible && mapEnabled) View.VISIBLE else View.GONE
-        updateStandaloneMapVisibility()
-        mapFallback.visibility = View.GONE
-        showStampImagePreview()
-        updateTemplateFloatingImage()
-
-        if (templateVisible) {
-            refreshTemplateOverlay()
-        }
-
-        setSelectedTab(R.id.editor_tab_details)
+        toggleRenderFeature(R.id.editor_tab_details)
     }
 
     private fun showCurrentLocationMapPreview() {
@@ -875,19 +835,58 @@ class CameraStampEditorActivity : AppCompatActivity(), OnMapReadyCallback {
         defaultMapPositionApplied = true
     }
 
-    private fun setSelectedTab(selectedId: Int) {
-        if (!selectedTabIds.add(selectedId)) selectedTabIds.remove(selectedId)
+    private fun setActionTabState(tabId: Int, selected: Boolean) {
+        if (selected) selectedTabIds.add(tabId) else selectedTabIds.remove(tabId)
         updateSelectedTabAppearance()
     }
 
-    private fun setTabEnabled(tabId: Int, enabled: Boolean) {
+    private fun selectRenderFeature(tabId: Int) {
+        if (tabId !in renderFeatureTabIds) return
+        selectedTabIds.add(tabId)
+        syncFeatureRendering()
+    }
+
+    private fun toggleRenderFeature(tabId: Int) {
+        if (tabId !in renderFeatureTabIds) return
+        val enabled = tabId !in selectedTabIds
+        if (!enabled && selectedTabIds.count { it in renderFeatureTabIds } <= 1) {
+            Toast.makeText(this, R.string.editor_one_feature_required, Toast.LENGTH_SHORT).show()
+            return
+        }
         if (enabled) selectedTabIds.add(tabId) else selectedTabIds.remove(tabId)
-        updateSelectedTabAppearance()
+        syncFeatureRendering()
     }
 
     private fun restoreSelectedTabs(selectedIds: Set<Int>?) {
         selectedTabIds.clear()
         selectedIds?.let(selectedTabIds::addAll)
+        if (selectedTabIds.none { it in renderFeatureTabIds }) {
+            selectedTabIds.add(R.id.editor_tab_details)
+        }
+        syncFeatureRendering()
+    }
+
+    private fun syncFeatureRendering() {
+        if (!::templateOverlay.isInitialized) return
+
+        templateVisible = R.id.editor_tab_details in selectedTabIds
+        mapCardVisible = R.id.editor_tab_map in selectedTabIds
+        locationPillVisible = R.id.editor_tab_location in selectedTabIds
+
+        templateOverlay.visibility = if (templateVisible) View.VISIBLE else View.GONE
+        locationPill.text = locationPillText
+        locationPill.visibility = if (locationPillVisible) View.VISIBLE else View.GONE
+
+        mapView.visibility = if (mapCardVisible && mapEnabled) View.VISIBLE else View.GONE
+        if (mapCardVisible) {
+            if (stampImageUri != null) showStampImagePreview() else showCurrentLocationMapPreview()
+        } else {
+            mapPreview.visibility = View.GONE
+            mapFallback.visibility = View.GONE
+        }
+        updateStandaloneMapVisibility()
+        updateTemplateFloatingImage()
+        if (templateVisible) refreshTemplateOverlay()
         updateSelectedTabAppearance()
     }
 

@@ -191,6 +191,8 @@ class MapViewActivity : AppCompatActivity(), OnMapReadyCallback, GoogleMap.OnMar
         renderRecentSearches()
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
+                if (handleUiBack()) return
+
                 AdsManager.showInterHomeBack(this@MapViewActivity, onAction = { adWasShown ->
                     if (adWasShown) {
                         RateAppManager.skipAutomaticTriggerForInterstitial()
@@ -207,7 +209,7 @@ class MapViewActivity : AppCompatActivity(), OnMapReadyCallback, GoogleMap.OnMar
         searchResults.adapter = placeAdapter
 
         findViewById<View>(R.id.map_view_back).setOnClickListener {
-            if (!handleUiBack()) superOnBackPressed()
+            onBackPressedDispatcher.onBackPressed()
         }
         findViewById<View>(R.id.map_view_search_button).setOnClickListener {
             submitSearch()
@@ -1111,15 +1113,6 @@ class MapViewActivity : AppCompatActivity(), OnMapReadyCallback, GoogleMap.OnMar
             UiState.LOADING -> false
             else -> false
         }
-    }
-
-    private fun superOnBackPressed() {
-        super.onBackPressed()
-    }
-
-    @Deprecated("Use OnBackInvokedDispatcher on newer Android versions")
-    override fun onBackPressed() {
-        if (!handleUiBack()) super.onBackPressed()
     }
 
     override fun onResume() {
