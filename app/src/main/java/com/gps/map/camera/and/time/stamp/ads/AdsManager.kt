@@ -27,6 +27,7 @@ import com.google.android.gms.ads.LoadAdError
 import com.google.android.gms.ads.rewarded.RewardItem
 import com.google.android.gms.ads.rewarded.RewardedAd
 import timber.log.Timber
+import java.util.WeakHashMap
 
 @SuppressLint("StaticFieldLeak")
 object AdsManager {
@@ -58,6 +59,7 @@ object AdsManager {
     var interAllAdLive = MutableLiveData<ApInterstitialAd?>()
 
     private val adConfigMap = mutableMapOf<ApNativeAd, AdUnitConfig>()
+    private val bannerLoadTokens = WeakHashMap<FrameLayout, Any>()
     fun getAdConfig(ad: ApNativeAd): AdUnitConfig? = adConfigMap[ad]
 
     private var interSplashAd: ApInterstitialAd? = null
@@ -812,6 +814,12 @@ object AdsManager {
             return
         }
         if (adUnitConfig.isEnable && RemoteConfigUtils.getShowAds()) {
+            val requestToken = Any()
+            bannerLoadTokens[frAds] = requestToken
+            fun isCurrentRequest(): Boolean =
+                bannerLoadTokens[frAds] === requestToken &&
+                    !activity.isFinishing && !activity.isDestroyed
+
             removeBannerView(activity, frAds)
             val timeoutHandler = Handler(Looper.getMainLooper())
             var bannerResolved = false
@@ -821,7 +829,8 @@ object AdsManager {
                 timeoutHandler.removeCallbacksAndMessages(null)
             }
             timeoutHandler.postDelayed({
-                if (!bannerResolved) {
+                if (!bannerResolved && isCurrentRequest()) {
+                    resolveBanner()
                     frAds.visibility = View.GONE
                     Timber.tag("AdsManager_Banner")
                         .d("Hiding banner shimmer after timeout on ${activity.javaClass.simpleName}")
@@ -835,6 +844,7 @@ object AdsManager {
                 object : AdCallback() {
                     override fun onAdLoaded() {
                         super.onAdLoaded()
+                        if (!isCurrentRequest() || bannerResolved) return
                         resolveBanner()
                         frAds.visibility = View.VISIBLE
                         findLoadedBannerView(frAds)?.setOnPaidEventListener { value ->
@@ -846,17 +856,20 @@ object AdsManager {
 
                     override fun onAdImpression() {
                         super.onAdImpression()
+                        if (!isCurrentRequest()) return
                         AdAnalytics.impression(adUnitConfig.key, "banner", adUnitConfig.id)
                     }
 
                     override fun onAdClicked() {
                         super.onAdClicked()
+                        if (!isCurrentRequest()) return
                         AdAnalytics.clicked(adUnitConfig.key, "banner", adUnitConfig.id)
                         onAdClicked()
                     }
 
                     override fun onAdFailedToLoad(i: LoadAdError?) {
                         super.onAdFailedToLoad(i)
+                        if (!isCurrentRequest() || bannerResolved) return
                         resolveBanner()
                         AdAnalytics.failedToLoad(adUnitConfig.key, "banner", i?.message, adUnitConfig.id)
                         frAds.visibility = View.GONE
@@ -868,6 +881,7 @@ object AdsManager {
                 .loadBanner(activity, adUnitConfig.id, object : AdCallback() {
                     override fun onAdLoaded() {
                         super.onAdLoaded()
+                        if (!isCurrentRequest() || bannerResolved) return
                         resolveBanner()
                         frAds.visibility = View.VISIBLE
                         findLoadedBannerView(frAds)?.setOnPaidEventListener { value ->
@@ -879,17 +893,20 @@ object AdsManager {
 
                     override fun onAdImpression() {
                         super.onAdImpression()
+                        if (!isCurrentRequest()) return
                         AdAnalytics.impression(adUnitConfig.key, "banner", adUnitConfig.id)
                     }
 
                     override fun onAdClicked() {
                         super.onAdClicked()
+                        if (!isCurrentRequest()) return
                         AdAnalytics.clicked(adUnitConfig.key, "banner", adUnitConfig.id)
                         onAdClicked()
                     }
 
                     override fun onAdFailedToLoad(i: LoadAdError?) {
                         super.onAdFailedToLoad(i)
+                        if (!isCurrentRequest() || bannerResolved) return
                         resolveBanner()
                         AdAnalytics.failedToLoad(adUnitConfig.key, "banner", i?.message, adUnitConfig.id)
                         frAds.visibility = View.GONE
@@ -898,6 +915,7 @@ object AdsManager {
                     }
                 })
         } else {
+            bannerLoadTokens.remove(frAds)
             frAds.removeAllViews()
             frAds.visibility = View.GONE
         }
@@ -905,6 +923,7 @@ object AdsManager {
 
     fun destroyBanner(frAds: FrameLayout?) {
         if (frAds == null) return
+        bannerLoadTokens.remove(frAds)
         try {
             val container = frAds.findViewById<FrameLayout>(R.id.banner_container)
             if (container != null) {

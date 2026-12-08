@@ -11,6 +11,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.appcompat.app.AppCompatActivity
 import androidx.activity.OnBackPressedCallback
 import com.ads.module.admob.AppOpenManager
+import com.gps.map.camera.and.time.stamp.GlobalApplication
 import com.gps.map.camera.and.time.stamp.R
 import com.gps.map.camera.and.time.stamp.ads.AdsManager
 import com.gps.map.camera.and.time.stamp.ads.bindNativeAdSlot
@@ -18,6 +19,7 @@ import com.gps.map.camera.and.time.stamp.app.AppConstants
 import com.gps.map.camera.and.time.stamp.localization.LocaleManager
 import com.gps.map.camera.and.time.stamp.utils.Routes
 import com.gps.map.camera.and.time.stamp.widget.WidgetFlow
+import com.gps.map.camera.and.time.stamp.ui.splash.SplashActivity
 
 /** Welcome Back screen displayed after returning from the background. */
 class WelcomeActivity : AppCompatActivity() {
@@ -27,6 +29,7 @@ class WelcomeActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         LocaleManager.applyPersisted(this)
         AppOpenManager.getInstance().disableAppResume()
+        if (redirectColdShortcutToSplash()) return
         when (intent.getStringExtra(AppConstants.FROM_SHORTCUT)) {
 //            AppConstants.ACTION_OPEN_PHONE_LOCATOR -> {
 //                startActivity(Intent(this, PhoneLocatorActivity::class.java))
@@ -141,6 +144,23 @@ class WelcomeActivity : AppCompatActivity() {
     private fun isFromShortcut(): Boolean =
         intent.getStringExtra(AppConstants.FROM_SHORTCUT) == AppConstants.ACTION_OPEN_GPS_CAMERA ||
             intent.getStringExtra(AppConstants.FROM_SHORTCUT) == AppConstants.ACTION_OPEN_EARTH_VIEW
+
+    /** Handles shortcuts created by an older installed app version. */
+    private fun redirectColdShortcutToSplash(): Boolean {
+        if (!isFromShortcut()) return false
+        val currentActivity = GlobalApplication.currentActivity
+        val appWasAlreadyRunning = currentActivity != null &&
+            currentActivity !== this &&
+            !currentActivity.isFinishing &&
+            !currentActivity.isDestroyed
+        if (appWasAlreadyRunning) return false
+
+        startActivity(Intent(this, SplashActivity::class.java).apply {
+            putExtra(AppConstants.FROM_SHORTCUT, intent.getStringExtra(AppConstants.FROM_SHORTCUT))
+        })
+        finish()
+        return true
+    }
 }
 
 

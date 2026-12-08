@@ -87,22 +87,6 @@ class OnBoardingActivity : BaseActivity<ActivityOnboardingBinding>() {
         }
         mBinding.viewPager.setPageTransformer(compositePageTransformer)
 
-        mBinding.viewPager.registerOnPageChangeCallback(object : ViewPager2.OnPageChangeCallback() {
-            override fun onPageSelected(position: Int) {
-                if (position in onboardingItems.indices && onboardingItems[position].isHasNativeOnPage4) {
-                    AdsManager.loadNativeHome(this@OnBoardingActivity, R.layout.layout_native_home)
-                }
-//                ITGTrackingHelper.logEvent(when(position){
-//                    0 -> { EventTracking.ONBOARDING_FIRST}
-//                    1 -> { EventTracking.ONBOARDING_SECOND}
-//                    2 -> { EventTracking.ONBOARDING_FULL1}
-//                    3 -> { EventTracking.ONBOARDING_THIRD}
-//                    4 -> { EventTracking.ONBOARDING_FULL2}
-//                    5 -> { EventTracking.ONBOARDING_4th}
-//                    else -> EventTracking.ONBOARDING_FIRST
-//                }, null)
-            }
-        })
     }
 
     private fun initOnboardingItems() {

@@ -15,7 +15,7 @@ import com.gps.map.camera.and.time.stamp.bases.ext.getSystemLocaleString
 import com.gps.map.camera.and.time.stamp.ui.earthview.EarthViewActivity
 import com.gps.map.camera.and.time.stamp.ui.gpscamera.CameraActivity
 import com.gps.map.camera.and.time.stamp.ui.splash.SplashActivity
-import com.gps.map.camera.and.time.stamp.ui.welcome.WelcomeActivity
+import com.gps.map.camera.and.time.stamp.widget.ShortcutEntryActivity
 
 object ShortcutManager {
     /** Sync launcher shortcuts with the remote-configured uninstall widget flag. */
@@ -54,7 +54,7 @@ object ShortcutManager {
                 .setShortLabel(context.getString(R.string.shortcut_gps_camera_short))
                 .setLongLabel(context.getString(R.string.shortcut_gps_camera_long))
                 .setIcon(Icon.createWithResource(context, R.drawable.ic_tool_camera))
-                .setIntent(Intent(context, WelcomeActivity::class.java).apply {
+                .setIntent(Intent(context, ShortcutEntryActivity::class.java).apply {
                     action = Intent.ACTION_VIEW
                     flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
                     putExtra(AppConstants.FROM_SHORTCUT, AppConstants.ACTION_OPEN_GPS_CAMERA)
@@ -65,7 +65,7 @@ object ShortcutManager {
                 .setShortLabel(context.getString(R.string.shortcut_earth_view_short))
                 .setLongLabel(context.getString(R.string.shortcut_earth_view_long))
                 .setIcon(Icon.createWithResource(context, R.drawable.ic_globe))
-                .setIntent(Intent(context, WelcomeActivity::class.java).apply {
+                .setIntent(Intent(context, ShortcutEntryActivity::class.java).apply {
                     action = Intent.ACTION_VIEW
                     flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
                     putExtra(AppConstants.FROM_SHORTCUT, AppConstants.ACTION_OPEN_EARTH_VIEW)

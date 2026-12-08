@@ -94,7 +94,7 @@ object RateAppManager {
             automaticTriggerPending && !automaticLaunchInProgress
     }
 
-    /** Shows a pending prompt when the user has returned to the previous screen. */
+    /** Shows a pending prompt after the user returns from its feature screen. */
     fun maybeShowAutomaticRateDialog(activity: Activity): Boolean {
         if (showWidgetTriggerOnBack ||
             (pendingTrigger == AutomaticTrigger.WIDGET_ADDED && !widgetTargetReturnedToHome)
@@ -103,9 +103,10 @@ object RateAppManager {
         return launchAutomaticRateDialog(activity)
     }
 
-    /** Widget additions intentionally wait until the user presses Back after using the app. */
+    /** Compatibility path for widget flows that finish through a Home back callback. */
     fun maybeShowAutomaticRateDialogOnBack(activity: Activity): Boolean {
-        if (!showWidgetTriggerOnBack || !claimAutomaticRateDialog(activity)) return false
+        val widgetIsReadyForExit = showWidgetTriggerOnBack || widgetTargetReturnedToHome
+        if (!widgetIsReadyForExit || !claimAutomaticRateDialog(activity)) return false
         return launchAutomaticRateDialog(activity)
     }
 
@@ -132,7 +133,7 @@ object RateAppManager {
         clearPersistedWidgetTrigger(context)
     }
 
-    /** Releases a widget trigger so Home can show it after the target closes. */
+    /** Marks the widget target as completed; Home waits for the device Back. */
     fun prepareWidgetTriggerForHome() {
         if (showWidgetTriggerOnBack && automaticTriggerPending) {
             showWidgetTriggerOnBack = false

@@ -88,7 +88,11 @@ fun bindNativeAdSlot(
         }
 
         override fun onResume(owner: LifecycleOwner) {
-            adLive.value?.let(::render)
+            when {
+                adLive.value != null -> render(adLive.value!!)
+                loadingLive.value == true -> showLoading()
+                else -> hide()
+            }
         }
 
         override fun onDestroy(owner: LifecycleOwner) {

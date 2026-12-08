@@ -1,5 +1,7 @@
 package com.gps.map.camera.and.time.stamp.ui.splash
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
 import android.animation.ObjectAnimator
 import android.animation.ValueAnimator
 import android.app.Dialog
@@ -55,6 +57,7 @@ class SplashActivity : AppCompatActivity() , RemoteConfigUtils.Listener {
 
     private var getConfigSuccess = false
     private var loaderAnimator: ObjectAnimator? = null
+    private var splashBackgroundAnimator: ValueAnimator? = null
     private var showLanguageNextTime = true
     private var hasMovedFromSplash = false
     private var isCheckingNetworkForStartup = true
@@ -113,6 +116,7 @@ class SplashActivity : AppCompatActivity() , RemoteConfigUtils.Listener {
         // Display the same layout instance used by binding so the splash banner is visible.
         setContentView(binding.root)
         Log.d("AppEvent", "SplashActivity")
+        animateSplashBackground()
         // OneSignal is initialized after Remote Config resolves so the app can
         // change the provider ID without shipping a new APK. Invalid placeholder
         // IDs are deliberately ignored instead of crashing startup.
@@ -149,6 +153,47 @@ class SplashActivity : AppCompatActivity() , RemoteConfigUtils.Listener {
         )
         // NEW: Initial network check to start app flow or show no internet dialog
         checkAndStartAppFlow()
+    }
+
+    private fun animateSplashBackground() {
+        binding.splashBackground.post {
+            if (isFinishing || isDestroyed) return@post
+            val globe = binding.splashBackground
+            val screenWidth = globe.width.toFloat()
+            val startX = -screenWidth * 0.12f
+            val endX = screenWidth * 0.06f
+
+            globe.scaleX = 1.2f
+            globe.scaleY = 1.2f
+            globe.translationY = 0f
+            globe.translationX = startX
+            globe.alpha = 0f
+
+            splashBackgroundAnimator?.cancel()
+            splashBackgroundAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+                duration = 2_200L
+                repeatCount = ValueAnimator.INFINITE
+                interpolator = LinearInterpolator()
+                addUpdateListener { animation ->
+                    val progress = animation.animatedValue as Float
+                    globe.translationX = startX + ((endX - startX) * progress)
+                    globe.alpha = when {
+                        progress < 0.40f -> progress / 0.40f
+                        progress >= 0.75f -> 1f - ((progress - 0.75f) / 0.25f)
+                        else -> 1f
+                    }
+                }
+                addListener(object : AnimatorListenerAdapter() {
+                    override fun onAnimationRepeat(animation: Animator) {
+                        // Reset invisibly to the left before the next
+                        // left-to-right pass; no right-to-left motion is shown.
+                        globe.translationX = startX
+                        globe.alpha = 0f
+                    }
+                })
+                start()
+            }
+        }
     }
 
 
@@ -391,6 +436,11 @@ class SplashActivity : AppCompatActivity() , RemoteConfigUtils.Listener {
         loaderAnimator?.cancel()
         when {
             isFromUninstallShortcut -> Routes.startConfirmUninstallActivity(this)
+            intent.getStringExtra(AppConstants.FROM_SHORTCUT) == AppConstants.ACTION_OPEN_GPS_CAMERA ||
+                intent.getStringExtra(AppConstants.FROM_SHORTCUT) == AppConstants.ACTION_OPEN_EARTH_VIEW -> {
+                val shortcutAction = intent.getStringExtra(AppConstants.FROM_SHORTCUT).orEmpty()
+                if (!Routes.startShortcutTargetActivity(this, shortcutAction)) finishAndRemoveTask()
+            }
             intent.getStringExtra(WidgetFlow.EXTRA_WIDGET_TYPE) != null -> {
                 val widgetType = intent.getStringExtra(WidgetFlow.EXTRA_WIDGET_TYPE).orEmpty()
                 if (intent.getBooleanExtra(WidgetFlow.EXTRA_FROM_DEVICE_WIDGET, false)) {
@@ -489,6 +539,10 @@ class SplashActivity : AppCompatActivity() , RemoteConfigUtils.Listener {
         remoteConfigTimer?.cancel()
         if (::consentHandler.isInitialized) {
             consentHandler.clear()
+        }
+        if (::binding.isInitialized) {
+            splashBackgroundAnimator?.cancel()
+            splashBackgroundAnimator = null
         }
         loaderAnimator?.cancel()
         super.onDestroy()

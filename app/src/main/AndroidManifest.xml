@@ -214,6 +214,10 @@
             android:name=".widget.WidgetEntryActivity"
             android:exported="true"
             android:theme="@style/Theme.WidgetEntry" />
+        <activity
+            android:name=".widget.ShortcutEntryActivity"
+            android:exported="true"
+            android:theme="@style/Theme.WidgetEntry" />
         <receiver
             android:name=".widget.LiveGpsWidgetProvider"
             android:exported="false"
